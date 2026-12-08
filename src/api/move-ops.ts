@@ -15,10 +15,13 @@ import {
   todoLabel,
   todoRef,
 } from '../utils/applescript.js';
+import { cloudOps } from './backend.js';
 import { runBatch } from './batch.js';
 import { requireUrlToken, resolveId, thingsUpdate } from './url-scheme.js';
 
 export async function moveTodo(args: MoveTodoArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.moveTodo(args);
   if (args.ids?.length) return runBatch(args.ids, args, moveTodo, 'Moved');
 
   const ref = todoRef(args);
@@ -54,6 +57,8 @@ export async function moveTodo(args: MoveTodoArgs): Promise<ActionResult> {
 }
 
 export async function moveTodoToProject(args: MoveTodoToProjectArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.moveTodoToProject(args);
   if (args.ids?.length) return runBatch(args.ids, args, moveTodoToProject, 'Moved');
 
   const ref = todoRef(args);
@@ -66,6 +71,8 @@ export async function moveTodoToProject(args: MoveTodoToProjectArgs): Promise<Ac
 }
 
 export async function moveTodoToArea(args: MoveTodoToAreaArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.moveTodoToArea(args);
   if (args.ids?.length) return runBatch(args.ids, args, moveTodoToArea, 'Moved');
 
   const ref = todoRef(args);
@@ -78,6 +85,8 @@ export async function moveTodoToArea(args: MoveTodoToAreaArgs): Promise<ActionRe
 }
 
 export async function moveProjectToArea(args: MoveProjectToAreaArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.moveProjectToArea(args);
   const command = `set area of project ${quoteString(args.project_name)} to area ${quoteString(args.area_name)}`;
   const script = tellThings(command);
 
@@ -88,6 +97,8 @@ export async function moveProjectToArea(args: MoveProjectToAreaArgs): Promise<Ac
 export async function removeTodoFromProject(
   args: RemoveTodoFromProjectArgs,
 ): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.removeTodoFromProject(args);
   if (args.ids?.length) return runBatch(args.ids, args, removeTodoFromProject, 'Detached');
 
   const ref = todoRef(args);
@@ -102,6 +113,8 @@ export async function removeTodoFromProject(
 export async function removeProjectFromArea(
   args: RemoveProjectFromAreaArgs,
 ): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.removeProjectFromArea(args);
   const command = `delete area of project ${quoteString(args.project_name)}`;
   const script = tellThings(command);
 

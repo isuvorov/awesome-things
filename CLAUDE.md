@@ -2,7 +2,8 @@
 
 > **This file contains instructions for AI assistants (Claude).** For project documentation see [docs/guideline.md](docs/guideline.md).
 
-Things3 JS/TS API, MCP server, CLI, and HTTP API for macOS.
+Things3 JS/TS API, MCP server, CLI, and HTTP API — on macOS via AppleScript, anywhere (Linux,
+Docker) via Things Cloud.
 
 **Important:**
 - **The assistant's name in this repo is Гондон.** Answer to it, and use it when referring to yourself
@@ -83,6 +84,7 @@ bun run test:types  # Check TypeScript types (tsc --noEmit)
 bun run test:unit   # Run only unit tests
 bun run test:unit:coverage  # Run unit tests with coverage report
 bun run test:size   # Check bundle size limits
+bun run test:readonly  # Real Things Cloud account, reads only: cloud vs AppleScript (needs .env)
 bun run fix         # Fix lint errors
 bun run start       # Start MCP server
 bun run server      # Start HTTP API server (port 32123)
@@ -111,6 +113,7 @@ src/
 │   ├── logs.ts           # tail / follow / clear the log files
 │   └── format.ts         # Human-readable daemon report
 ├── api/                  # Things3 operations (AppleScript)
+│   ├── backend.ts        # backendName / cloudOps — every op's first line routes to cloud/
 │   ├── todo-ops.ts       # Todo operations (create, get, list, complete, cancel, delete, update, search)
 │   ├── errors.ts         # NotFoundError → HTTP 404, AmbiguousError → HTTP 409
 │   ├── when.ts           # Things' "When" field (schedule) — not the deadline
@@ -120,6 +123,15 @@ src/
 │   ├── area-ops.ts       # createArea, todos sitting directly in an area
 │   ├── list-ops.ts       # Tags and areas listing
 │   └── move-ops.ts       # Move and remove operations
+├── cloud/                # Things Cloud backend — the same 23 ops without a Mac
+│   ├── client.ts         # HTTP: verify (history key), items pages, commit; 429 back-off
+│   ├── state.ts          # Event log → tasks / areas / tags / checklist; fails closed on unknown kinds
+│   ├── session.ts        # Serialized sync + write: 409 re-base, uncertain commit → reconcile
+│   ├── cache.ts          # Snapshot of the replayed account (~/.local/share/awesome-things/cloud/)
+│   ├── view.ts           # Which list a todo is in, name/id resolution, → TodoItem / ProjectItem
+│   ├── dates.ts          # Day stamps (UTC midnight), parseWhen → st/sr/tir/sb/ato
+│   ├── ids.ts            # Base58 16-byte ids, legacy SHA-1 ids
+│   └── ops.ts            # The 23 operations, same signatures as api/*-ops.ts
 ├── server/               # HTTP server internals
 │   ├── errors.ts         # errorMessage / formatError / isClientAbort
 │   ├── guards.ts         # installProcessGuards — process never dies on stray errors
@@ -214,6 +226,44 @@ src/
 - `daemon status` distinguishes *launchd runs it* (`launchctl print`) from *it answers*
   (`probePort` → `/health`); both are needed, either one alone lies
 
+## Cloud Backend Rules (`src/cloud/`)
+- **`AWESOME_THINGS_BACKEND=applescript|cloud`**, unset → AppleScript on macOS, cloud elsewhere.
+  Every exported op in `src/api/*-ops.ts` starts with `const cloud = await cloudOps(); if (cloud)
+  return cloud.<op>(args)` — a new op needs that line **and** a twin in `cloud/ops.ts`, or the
+  cloud silently runs AppleScript. `cloudOps()` is a lazy `import()`: the AppleScript path never
+  loads the cloud client
+- **The protocol is unofficial** (reverse-engineered by nicolai86 → arthursoares/things-cloud-sdk →
+  wbopan/things-cloud-mcp, all MIT). Wire names are two-letter: `tt` title, `nt` note, `ss` status
+  (0/2 canceled/3 completed), `st` start (0 Inbox, 1 Anytime/Today, 2 Someday/Upcoming), `sr`/`tir`
+  "When" day, `sb=1` Evening, `dd` deadline, `ato` reminder seconds, `tr` trash, `pr`/`agr`/`ar`
+  project/heading/area, `tg` tags. **`rmd` is NOT a reminder** (repeater migration date)
+- **Days are UTC midnight of the calendar day**; "today" comes from the process clock, so a
+  container needs `TZ` matching the user's Things apps (the Dockerfile installs `tzdata`)
+- **Fail closed:** an unknown record kind or a log schema above `SUPPORTED_SCHEMA` (301) stops the
+  sync — a write built on a misread account is worse than an error. Only `Settings*` and the Mail to
+  Things queue (`Command`, `Command3`) are skipped on purpose
+- **Writes:** `session.write(build)` runs `build` on a fresh state, dry-applies the events to a
+  copy, commits on top of the known head. `409` → sync and **rebuild** (max 3). A lost or garbled
+  answer is `CommitUncertainError` → read the log and look for the events; **never resend blindly**
+- **Everything for one account runs through `serialize()`** — cursor and state must move together
+- Deleting = `tr: true` (Trash), never `t: 2` on a task. Checklists, Evening and reminders are
+  native here — no `AWESOME_THINGS_URL_TOKEN`
+- **List membership and order copy AppleScript, not the app's look** — see the table in
+  docs/guideline.md. Someday holds projects too; a someday todo inside a project is in *no* list.
+  Any rule change goes through `bun run test:readonly`, which diffs both backends on a real account
+- Names resolve like `resolveProjectId`: exact case → any case → id; several → `AmbiguousError`.
+  Two **open** todos with one name are ambiguous too (AppleScript would take the first)
+- The cache (`cache.ts`) holds every todo of the account: `0600`, atomic rename, keyed by a hash
+  of the email. In Docker `XDG_DATA_HOME=/data` on a volume, or each start re-downloads the history
+- **Real verification is a CLI call, not a server:** `bun run test:readonly`
+  (`scripts/cloud-check.ts`) reads every list, project, area and tag from the account in `.env`
+  and, on macOS, diffs them against AppleScript — it must only ever call read ops. Writes:
+  `AWESOME_THINGS_BACKEND=cloud bun run src/cli.ts add ...` with the account in env. It writes to
+  the **real** account — scratch objects named `__mvp-check-*`, deleted afterwards
+- `Dockerfile` / `docker-compose.yml` start the server — building and running them is the
+  user's step, like any server. Compose refuses to start without `AWESOME_THINGS_TOKEN`: without a
+  TTY no banner is printed, so a generated token would be unknowable
+
 ## Config File Rules
 - **`~/.config/awesome-things/config.json` is just another source of env vars.** `applyUserConfig()`
   copies it into `process.env`, never over a variable already set: flag > env > file > default.
@@ -229,11 +279,15 @@ src/
   `config.schema.json` allows them via `patternProperties`. Every other unknown key stays an error
 - Tests never see the developer's config: `tests/preload.ts` (bunfig `preload`) points
   `AWESOME_THINGS_CONFIG` at a missing file
+- **Tests never see a real Things Cloud account either**: Bun loads `.env` into `bun test`, so the
+  preload pins `AWESOME_THINGS_BACKEND=applescript` and deletes the `AWESOME_THINGS_CLOUD_*` vars.
+  Without that, a shell with the cloud backend selected made `api.test.ts` commit "Buy milk" for real
 - `test:unit` globs `tests/[!s]*.test.ts` — a test file starting with `s` silently never runs
 
 ## Key Architecture
 - **23 tools** for managing Things3: todos, projects, tags, areas, move/remove/delete
-- **AppleScript** — only way to programmatically control Things3 on macOS
+- **Two backends:** AppleScript (the only local interface to Things3 on macOS) and Things Cloud
+  (`src/cloud/`, no Mac needed) — same operations, same results
 - **4 interfaces**: JS/TS API (`api.ts`), MCP server (`mcp.ts`), CLI (`cli.ts`), HTTP API (`server.ts`)
 - Todos/projects are addressed by **id or name**; todo ops also take `ids` for batches
 - Zod schemas validate all inputs
@@ -249,13 +303,16 @@ src/
   and reports per-id failures instead of aborting
 - Evening, reminder times (`when` with `@HH:MM`) and checklists only exist in the Things URL scheme
   and need `AWESOME_THINGS_URL_TOKEN` — see `src/api/url-scheme.ts`
-- **Not supported by Things3 itself**: `repeat` / recurring todos, and headings inside a project.
-  Neither AppleScript nor the URL scheme exposes them — do not "add" them, document the workaround
+- **Not supported by the AppleScript backend**: `repeat` / recurring todos, and headings inside a
+  project — neither AppleScript nor the URL scheme exposes them. Things Cloud does carry both
+  (`rr`, `tp=2`), but the ops do not write them yet: a repeating template is read-only and shows
+  only in Upcoming, on its next day, as AppleScript does
 - AppleScript needs Things3 running **and** Automation permission for the host process; sandboxed
   environments fail with -2741 and cannot be used to verify Things3 behaviour
 
 ## Dependencies
 - `@modelcontextprotocol/sdk` — MCP protocol for AI integrations
+- Things Cloud client — no dependency, `fetch` + `node:crypto` only
 - `yargs` — CLI framework
 - `zod` — input validation
 

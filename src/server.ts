@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import './settings/autoload.js';
+import { backendName } from './api/backend.js';
 import {
   cancelTodo,
   completeTodo,
@@ -477,6 +478,7 @@ function logStarted({
     `http://localhost:${port}`,
     port !== startPort ? yellow(`port ${startPort} was busy`) : '',
     token ? 'auth on' : yellow('auth OFF'),
+    `backend ${safeBackend()}`,
     config.loaded ? `config ${config.path}` : '',
   );
   // launchd stops a job with SIGTERM. Say so, and keep a non-zero code: KeepAlive treats a
@@ -489,6 +491,15 @@ function logStarted({
       logEvent('stopped', signal);
       process.exit(code);
     });
+  }
+}
+
+/** A typo in AWESOME_THINGS_BACKEND must surface on the first call, not kill the startup line. */
+function safeBackend(): string {
+  try {
+    return backendName();
+  } catch {
+    return yellow(`invalid (${process.env.AWESOME_THINGS_BACKEND})`);
   }
 }
 

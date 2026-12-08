@@ -2,7 +2,8 @@
 
 > **This file contains project documentation for developers.** For AI assistant instructions see [CLAUDE.md](../CLAUDE.md).
 
-Guidelines for awesome-things — Things3 JS/TS API, MCP server, CLI, and HTTP API for macOS.
+Guidelines for awesome-things — Things3 JS/TS API, MCP server, CLI, and HTTP API. On macOS it
+drives the Things3 app through AppleScript; anywhere else (Linux, Docker) it talks to Things Cloud.
 
 **Important:**
 - Update this file after large project changes
@@ -12,7 +13,7 @@ Guidelines for awesome-things — Things3 JS/TS API, MCP server, CLI, and HTTP A
 
 | Tool            | Choice                | Notes                          |
 |-----------------|-----------------------|--------------------------------|
-| Runtime         | Bun                  | macOS only (AppleScript)       |
+| Runtime         | Bun                  | macOS (AppleScript) or anywhere (Things Cloud) |
 | Language        | TypeScript 5.9+      | Strict mode                   |
 | Module System   | ESM (nodenext)       | `"type": "module"` in package.json |
 | Build           | tsdown               | Primary builder -> `lib/`      |
@@ -39,6 +40,7 @@ src/
 ├── config.ts             # appName, appVersion, appDescription, defaultPort
 ├── types.ts              # Zod schemas + inferred types
 ├── api/                  # Things3 operations (AppleScript)
+│   ├── backend.ts        # backendName, cloudOps — routes every op to cloud/ when selected
 │   ├── todo-ops.ts       # createTodo, getTodo, listTodos, completeTodo, cancelTodo, deleteTodo, updateTodo, searchTodos
 │   ├── errors.ts         # NotFoundError → 404, AmbiguousError → 409 in `handle()`
 │   ├── when.ts           # Things' "When" field: schedule / evening / clear
@@ -56,6 +58,15 @@ src/
 │   ├── ops.ts            # upDaemon/planUp, installDaemon, uninstallDaemon, start/stop/restartDaemon, daemonStatus
 │   ├── logs.ts           # runLogs, logFiles, buildTailArgs
 │   └── format.ts         # formatDaemonResult, formatState, tildify, formatBytes
+├── cloud/                # Things Cloud backend — no Mac needed
+│   ├── client.ts         # ThingsCloudClient: verify, head, items, commit; CloudHttpError, CommitUncertainError
+│   ├── state.ts          # CloudState.apply — event log → CloudTask / CloudArea / CloudTag / checklist
+│   ├── session.ts        # CloudSession.read / write, cloudSession(), setCloudSession()
+│   ├── cache.ts          # cachePath, fileStore, memoryStore — snapshot of the replayed account
+│   ├── view.ts           # listOf / inList, findTodo / findProject / findArea, toTodoItem, toProjectItem
+│   ├── dates.ts          # today, parseDay, formatDay, formatInstant, parseWhen, parseDeadline
+│   ├── ids.ts            # newCloudId, isCloudId, legacyCloudId
+│   └── ops.ts            # The 23 operations with the signatures of api/*-ops.ts
 ├── server/               # HTTP server internals
 │   ├── errors.ts         # errorMessage, formatError, isClientAbort
 │   ├── guards.ts         # installProcessGuards — unhandledRejection / uncaughtException
@@ -84,6 +95,7 @@ tests/
 ├── api.test.ts           # API layer tests
 ├── applescript.test.ts   # Unit tests for pure AppleScript utility functions
 ├── auth.test.ts          # Token / auth helpers
+├── cloud.test.ts         # Cloud backend against an in-memory Things Cloud: ids, dates, replay, ops, 409, cache
 ├── user-config.test.ts   # config path, zod validation, env precedence, schema freshness
 ├── launcher.test.ts      # Info.plist, real compile + codesign, exit codes, signal forwarding
 ├── daemon.test.ts        # plist/env builders, launchctl parsing, log args, daemon report
@@ -143,6 +155,7 @@ bun run test:unit          # Run only unit tests
 bun run test:types         # TypeScript type check (tsc --noEmit)
 bun run test:lint          # Run biome lint
 bun run test:size          # Check bundle size limits
+bun run test:readonly      # Real Things Cloud account (.env), reads only; on macOS diffs it against AppleScript
 
 # Fixing
 bun run fix                # Auto fix lint & formatting (biome)
@@ -251,6 +264,8 @@ So: flag > env > file > default, and every consumer keeps reading `process.env`.
   disables a section; a key without the prefix is still a typo and still fails.
 - `tests/preload.ts` (bunfig `preload`) points `AWESOME_THINGS_CONFIG` at a missing file — a
   developer's real config must never leak into tests, or make them exit when unreadable.
+  It also pins `AWESOME_THINGS_BACKEND=applescript` and deletes `AWESOME_THINGS_CLOUD_*`: Bun
+  loads `.env` into `bun test`, and a test must never commit to a real Things Cloud account.
 - `autoload.ts` is the first import of each entry point because `config.ts` reads
   `AWESOME_THINGS_PORT` at import time. A broken file exits with code 1 and the zod error — a server
   with half a config (no token) is worse than no server. A mode looser than `600` warns, like ssh.
@@ -259,6 +274,96 @@ So: flag > env > file > default, and every consumer keeps reading `process.env`.
   `$schema` key. A test compares it with a fresh generation.
 - `daemon install` drops file-sourced keys from the plist (`loadUserConfig().keys`) and pins the
   token or port only when they come from a flag or the shell. The daemon rereads the file at start.
+
+### Cloud backend (`cloud/*.ts`)
+Things Cloud is the sync server every Things app talks to. It has no public API; the protocol was
+reverse-engineered by [nicolai86/things-cloud-sdk](https://github.com/nicolai86/things-cloud-sdk)
+and is maintained in [arthursoares/things-cloud-sdk](https://github.com/arthursoares/things-cloud-sdk)
+and [wbopan/things-cloud-mcp](https://github.com/wbopan/things-cloud-mcp) (all MIT) — this is a
+port of the parts the 23 operations need.
+
+**Selecting it.** `AWESOME_THINGS_BACKEND=cloud` (or `"backend": "cloud"` in config.json); unset
+means AppleScript on macOS and the cloud everywhere else. The account comes from
+`AWESOME_THINGS_CLOUD_EMAIL` / `AWESOME_THINGS_CLOUD_PASSWORD` (`"cloud": {"email", "password"}`).
+Every exported op in `api/*-ops.ts` begins with `cloudOps()` and hands the call over, so MCP, HTTP,
+CLI and `/todo/{id}` need no change. `cloudOps()` imports `cloud/ops.js` lazily.
+
+**Protocol.**
+
+| Call | What it does |
+|------|--------------|
+| `GET /version/1/account/{email}` + `Authorization: Password …` | Checks the login, returns the `history-key` |
+| `GET /version/1/history/{key}/items?start-index=N` | One page of the event log; `current-item-index` is the head |
+| `POST /version/1/history/{key}/commit?ancestor-index=N` | Appends one batch; `409` if someone else committed after `N` |
+
+An event is `{uuid: {t, e, p}}`: `t` 0 create / 1 modify / 2 delete, `e` the kind (`Task6`,
+`Area3`, `Tag4`, `ChecklistItem3`, `Tombstone2`, legacy `Task3`…), `p` the changed fields:
+
+| Field | Meaning | Field | Meaning |
+|-------|---------|-------|---------|
+| `tt` | title | `tp` | 0 todo · 1 project · 2 heading |
+| `nt` | note (`{t:1,v}` full, `{t:2,ps}` patches) | `ss` | 0 open · 2 canceled · 3 completed |
+| `st` | 0 Inbox · 1 Anytime/Today · 2 Someday/Upcoming | `tr` | in Trash |
+| `sr` / `tir` | "When" day / day it entered Today | `sb` | 1 = This Evening |
+| `dd` | deadline day | `ato` | reminder, seconds after midnight of `sr` |
+| `pr` / `agr` / `ar` | project / heading / area ids | `tg` | tag ids |
+| `sp` | completion time | `rr` | repeat rule — set only on templates (instances point back via `rt`) |
+
+Days are UTC midnight of the calendar day. "Today" is the local date of the process, so a
+container needs `TZ`. `rmd` is not a reminder despite the name.
+
+**Which list a todo is in** (`view.ts → listOf`), matched against AppleScript on a real account
+with `bun run test:readonly`:
+
+| Item | List |
+|------|------|
+| `st=0` todo | Inbox |
+| todo or project with a "When" day (`tir ?? sr`) | ≤ today → Today, later → Upcoming |
+| repeating template (`rr`) | Upcoming on its next day (`tir`) if that is after today, otherwise none |
+| `st=2` todo outside any project, `st=2` project | Someday |
+| `st=2` todo inside a project, any undated todo of a Someday project | **none** |
+| other undated todo | Anytime (which also lists Today's todos, never projects) |
+
+Trashed items and those under a trashed or finished project/heading are in no list; untitled todos
+are listed like any other. Logbook is every finished todo.
+
+**Order** (`view.ts → listOrder`) — what AppleScript returns: Inbox by `ix`, then newest first.
+Every other list is grouped like the sidebar — no area first, then areas by their `ix`; inside an
+area its own todos, then each project by the project's `ix`. Today: Evening last, inside a group
+the latest `tir` first, then `ti`. Upcoming: by day, then the groups, then `ix`. Anytime and
+Someday: the groups, then `ix`. `list_projects` is sorted by id, byte for byte, like AppleScript.
+
+**Sync and writes** (`session.ts`). One `CloudSession` per process; every call goes through a
+promise chain so the cursor and the state never move apart. The first call verifies the login and
+loads the snapshot from `cache.ts` if its history key matches, then pulls only the new pages. Reads
+reuse a sync younger than 2 s. A write runs `build(state)`, replays the events on a copy (a
+malformed event never reaches the server), commits, and applies the events locally:
+
+| Outcome | Handling |
+|---------|----------|
+| `200` with head = ancestor + 1 | Applied locally, snapshot saved |
+| `409` | Another device was first — sync, run `build` again, up to 3 times |
+| Timeout / garbled answer | `CommitUncertainError`: pull the log; done if the events are there, otherwise an error. Never resent |
+| `404` on items | The account was reset — verify again and rebuild from scratch if the key changed |
+
+**Fail closed.** An unknown record kind or a log schema above 301 is an error, not a guess.
+`Settings*` and the Mail to Things queue (`Command`, `Command3`) are ignored on purpose.
+
+**Differences from AppleScript.** Evening, reminders and checklists are native — no URL token.
+Two open todos with the same name are an `AmbiguousError` instead of "the first one".
+`get_area_todos` with an unknown area is a 404 instead of an empty list. Repeat rules and
+headings exist in the cloud but are not written yet.
+
+**Docker.** `Dockerfile` (Bun on Alpine + `tzdata`, user `bun`, `XDG_DATA_HOME=/data`) and
+`docker-compose.yml` (refuses to start without the account and `AWESOME_THINGS_TOKEN` — with no
+TTY there is no banner, so a generated token could never be read).
+
+**Checking a real account.** `bun run test:readonly` (`scripts/cloud-check.ts`) reads every list,
+project, area and tag through the cloud backend with the account from `.env` (Bun loads it) or
+`config.json`, then — on macOS, unless `--cloud-only` — reads the same through AppleScript and
+prints what differs by name and order. It calls read ops only, never a write. `--dump` also
+writes `.cloud-check.json` (gitignored): both sides by id plus every task's raw fields, notes stripped. `HOST_PORT` moves the published
+port off 32123 when the Mac's own server already holds it.
 
 ### Tunneling (`utils/tunnel.ts`)
 Three providers for exposing the local HTTP server remotely:
@@ -493,7 +598,7 @@ GitHub Actions runs on **macOS** (required for AppleScript):
 
 | Entry              | Limit  | Note                         |
 |--------------------|--------|------------------------------|
-| `lib/index.js`     | 6 KB   | Main API (zod ignored)       |
+| `lib/index.js`     | 15 KB  | Main API incl. the lazily loaded cloud backend (zod ignored) |
 | `lib/utils/applescript.js` | 1.5 KB | AppleScript utilities |
 
 ## Package Exports

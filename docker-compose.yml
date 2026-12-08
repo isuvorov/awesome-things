@@ -1,0 +1,21 @@
+# docker compose up -d — awesome-things on Things Cloud, reachable at http://localhost:32123
+# Put the three secrets in a .env next to this file (never commit it).
+services:
+  awesome-things:
+    build: .
+    restart: unless-stopped
+    ports:
+      # HOST_PORT=32124 when a Mac already runs awesome-things on 32123.
+      - "${HOST_PORT:-32123}:32123"
+    environment:
+      AWESOME_THINGS_CLOUD_EMAIL: ${AWESOME_THINGS_CLOUD_EMAIL:?Things Cloud email}
+      AWESOME_THINGS_CLOUD_PASSWORD: ${AWESOME_THINGS_CLOUD_PASSWORD:?Things Cloud password}
+      # Without a TTY the server prints no banner, so a generated token would be unknowable.
+      AWESOME_THINGS_TOKEN: ${AWESOME_THINGS_TOKEN:?bearer token for the HTTP API and MCP}
+      # "Today" is computed in this zone — it must match the zone your Things apps run in.
+      TZ: ${TZ:-UTC}
+    volumes:
+      - things-data:/data
+
+volumes:
+  things-data:

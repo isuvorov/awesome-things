@@ -86,11 +86,16 @@ describe('toEnvironment', () => {
       tunnel: false,
       frp: { serverAddr: 'balancer' },
       ngrok: { authtoken: 'n' },
+      backend: 'cloud',
+      cloud: { email: 'me@example.com', password: 'pw' },
     });
     expect(env).toEqual([
       { names: ['AWESOME_THINGS_PORT'], value: '32121' },
       { names: ['AWESOME_THINGS_URL_TOKEN'], value: 'u' },
       { names: ['AWESOME_THINGS_TUNNEL'], value: 'false' },
+      { names: ['AWESOME_THINGS_BACKEND'], value: 'cloud' },
+      { names: ['AWESOME_THINGS_CLOUD_EMAIL'], value: 'me@example.com' },
+      { names: ['AWESOME_THINGS_CLOUD_PASSWORD'], value: 'pw' },
       { names: ['AWESOME_THINGS_FRP_SERVER_ADDR', 'FRP_SERVER_ADDR'], value: 'balancer' },
       { names: ['NGROK_AUTHTOKEN'], value: 'n' },
     ]);

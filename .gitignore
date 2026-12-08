@@ -14,3 +14,8 @@ lib-*/
 
 # bun build --compile leaves these behind when a build is interrupted (61 MB each)
 *.bun-build
+
+# Secrets for docker compose (Things Cloud password, bearer token)
+.env
+.env.*
+.cloud-check.json

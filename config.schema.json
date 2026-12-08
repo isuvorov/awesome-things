@@ -44,6 +44,34 @@
       "type": "string",
       "minLength": 1
     },
+    "backend": {
+      "description": "Where operations run: the Things3 app via AppleScript, or Things Cloud with no Mac. Default: applescript on macOS, cloud elsewhere (AWESOME_THINGS_BACKEND)",
+      "type": "string",
+      "enum": [
+        "applescript",
+        "cloud"
+      ]
+    },
+    "cloud": {
+      "description": "Things Cloud account for the cloud backend",
+      "type": "object",
+      "properties": {
+        "email": {
+          "description": "Things Cloud account email (AWESOME_THINGS_CLOUD_EMAIL)",
+          "type": "string",
+          "minLength": 1
+        },
+        "password": {
+          "description": "Things Cloud account password (AWESOME_THINGS_CLOUD_PASSWORD)",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(_|\\/\\/)": {}
+      }
+    },
     "signIdentity": {
       "description": "Certificate for the daemon launcher: SHA-1 or part of its name, \"-\" for ad-hoc. Default: Developer ID, then Apple Development (AWESOME_THINGS_SIGN_IDENTITY)",
       "type": "string",

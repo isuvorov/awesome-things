@@ -83,13 +83,14 @@ const SAMPLE: AppInfo = {
   node: 'v24.3.0',
   port: 32_123,
   things3: 'installed (/Applications/Things3.app)',
+  backend: 'applescript (Things3 app on this Mac)',
 };
 
 describe('formatInfo', () => {
   const lines = stripAnsi(formatInfo(SAMPLE)).split('\n');
 
   test('prints one line per field', () => {
-    expect(lines).toHaveLength(11);
+    expect(lines).toHaveLength(12);
   });
 
   test('prefixes every line with the marker and app name', () => {
@@ -123,6 +124,7 @@ describe('formatInfo', () => {
       'Node',
       'Port',
       'Things3',
+      'Backend',
     ]);
   });
 });

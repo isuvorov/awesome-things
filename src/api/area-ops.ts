@@ -7,6 +7,7 @@ import type {
   TodoItem,
 } from '../types.js';
 import { execute, quoteString, tellThings } from '../utils/applescript.js';
+import { cloudOps } from './backend.js';
 
 /**
  * Todos that sit directly in an area, without a project. There is no
@@ -19,6 +20,8 @@ import { execute, quoteString, tellThings } from '../utils/applescript.js';
  * has no area of its own — list the project's todos with get_project_todos.
  */
 export async function getAreaTodos(args: GetAreaTodosArgs): Promise<GetAreaTodosResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.getAreaTodos(args);
   const listRef = 'every to do of theList';
   const script = tellThings(`
 set wantedArea to ${quoteString(args.area_name)}
@@ -116,6 +119,8 @@ return outputStr`);
  * area by name, so a twin would be unreachable. `considering case`: «Work» is not «work».
  */
 export async function createArea(args: CreateAreaArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.createArea(args);
   const name = args.name.trim();
   const script = tellThings(`
 set wanted to ${quoteString(name)}

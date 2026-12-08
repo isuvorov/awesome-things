@@ -29,6 +29,7 @@ import {
   todoLabel,
   todoRef,
 } from '../utils/applescript.js';
+import { cloudOps } from './backend.js';
 import { runBatch } from './batch.js';
 import { NotFoundError } from './errors.js';
 import { applyChecklist } from './url-scheme.js';
@@ -49,6 +50,8 @@ function clearDueDate(ref: string): string {
 }
 
 export async function createTodo(args: CreateTodoArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.createTodo(args);
   const props: [string, string][] = [['name', quoteString(args.name)]];
 
   if (args.notes) {
@@ -125,6 +128,8 @@ export async function createTodo(args: CreateTodoArgs): Promise<ActionResult> {
 }
 
 export async function listTodos(args: ListTodosArgs): Promise<ListTodosResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.listTodos(args);
   const listName = capitalize(args.list);
 
   // Every property is fetched in one bulk call against a bound list reference.
@@ -232,6 +237,8 @@ end fmtDate`;
 
 /** One todo by id, with every field AppleScript exposes — the web page and get_todo use it. */
 export async function getTodo(args: GetTodoArgs): Promise<GetTodoResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.getTodo(args);
   const script = `${FORMAT_DATE_HANDLER}
 ${tellThings(`
 try
@@ -271,6 +278,8 @@ return todoId & sep & todoName & sep & todoStatus & sep & todoNotes & sep & dueS
 }
 
 export async function completeTodo(args: CompleteTodoArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.completeTodo(args);
   if (args.ids?.length) return runBatch(args.ids, args, completeTodo, 'Completed');
 
   const ref = todoRef(args);
@@ -287,6 +296,8 @@ export async function completeTodo(args: CompleteTodoArgs): Promise<ActionResult
  * never happened, and deleting it would lose the record.
  */
 export async function cancelTodo(args: CancelTodoArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.cancelTodo(args);
   if (args.ids?.length) return runBatch(args.ids, args, cancelTodo, 'Cancelled');
 
   const ref = todoRef(args);
@@ -316,6 +327,8 @@ export async function cancelTodo(args: CancelTodoArgs): Promise<ActionResult> {
  * a fallback — older Things3 builds accept it where the Trash list move fails.
  */
 export async function deleteTodo(args: DeleteTodoArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.deleteTodo(args);
   if (args.ids?.length) return runBatch(args.ids, args, deleteTodo, 'Deleted');
 
   const ref = todoRef(args);
@@ -335,6 +348,8 @@ export async function deleteTodo(args: DeleteTodoArgs): Promise<ActionResult> {
 }
 
 export async function updateTodo(args: UpdateTodoArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.updateTodo(args);
   if (args.ids?.length) return runBatch(args.ids, args, updateTodo, 'Updated');
 
   const commands: string[] = [];
@@ -386,6 +401,8 @@ export async function updateTodo(args: UpdateTodoArgs): Promise<ActionResult> {
 }
 
 export async function searchTodos(args: SearchTodosArgs): Promise<SearchTodosResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.searchTodos(args);
   // A blank query matches every todo, and the per-todo loop below then outlives any timeout.
   if (!args.query.trim()) throw new Error('Search query must not be blank');
   const script = tellThings(`

@@ -28,6 +28,7 @@
     "test:size": "           size-limit",
     "test": "                bun run test:lint && bun run test:types && bun run test:unit && bun run test:size",
     "test:watch": "          bun run test:unit:watch",
+    "test:readonly": "       bun run scripts/cloud-check.ts",
     "fix:lint": "            biome check --write",
     "fix:lint:unsafe": "     biome check --write --unsafe",
     "fix": "                 bun run fix:lint",
@@ -102,7 +103,7 @@
   "size-limit": [
     {
       "path": "lib/index.js",
-      "limit": "6.5kb",
+      "limit": "15kb",
       "ignore": [
         "zod",
         "node:*"

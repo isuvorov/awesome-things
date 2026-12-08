@@ -23,6 +23,7 @@
 **🔐 Bearer-token auth** — protect remote access out of the box <br/>
 **✅ 23 operations** — todos, projects, tags, areas, move, delete & batch <br/>
 **🍏 AppleScript-native** — talks to Things3 directly, validated with Zod <br/>
+**☁️ No Mac required** — Things Cloud backend for Linux, Docker and servers <br/>
 
 ---
 
@@ -320,6 +321,37 @@ Notes:
 - Logs are rotated to `.1` on install/restart once they pass 10 MB — launchd rotates nothing itself.
 - macOS only; on other platforms the command refuses instead of pretending.
 
+### Without a Mac (Things Cloud, Docker)
+
+The cloud backend talks to Things Cloud — the sync server behind every Things app — instead of the
+Things3 app, so the same 23 operations run on Linux, in Docker or on a VPS. Changes show up on your
+Mac, iPhone and iPad within seconds.
+
+```bash
+AWESOME_THINGS_BACKEND=cloud \
+AWESOME_THINGS_CLOUD_EMAIL=you@example.com \
+AWESOME_THINGS_CLOUD_PASSWORD=… \
+npx awesome-things list today
+```
+
+With Docker, put `AWESOME_THINGS_CLOUD_EMAIL`, `AWESOME_THINGS_CLOUD_PASSWORD`,
+`AWESOME_THINGS_TOKEN` and `TZ` in a `.env` file next to the repository's `docker-compose.yml`, then:
+
+```bash
+docker compose up -d     # → http://localhost:32123, MCP at /mcp/auth/<token>
+HOST_PORT=32124 docker compose up -d   # next to a local awesome-things already on 32123
+```
+
+- **Unofficial protocol.** Cultured Code publishes no API; the client follows the
+  reverse-engineered [things-cloud-sdk](https://github.com/arthursoares/things-cloud-sdk). Keep a
+  Things backup, and expect a rare breakage after a Things update — unknown data stops the sync
+  instead of being guessed at.
+- **Your password stays with you** — it goes only to `cloud.culturedcode.com`. The replayed account
+  is cached in `~/.local/share/awesome-things/cloud/` (`/data` in Docker) with mode `600`.
+- **`TZ` matters**: "today" is computed in the server's time zone.
+- Evening, reminders (`--when today@14:00`) and checklists work without `AWESOME_THINGS_URL_TOKEN`.
+- The backend defaults to AppleScript on macOS and to the cloud everywhere else.
+
 ### As a JS/TS library
 
 ```ts
@@ -371,6 +403,8 @@ or any path in `AWESOME_THINGS_CONFIG`). Every key mirrors an environment variab
   "urlToken": "things-url-scheme-token",
   "tunnel": "frp",
   "domain": "things.example.com",
+  "backend": "cloud",
+  "cloud": { "email": "you@example.com", "password": "things-cloud-password" },
   "frp": { "serverAddr": "frp.example.com", "serverPort": 7000, "token": "frp-token" },
   "ngrok": { "authtoken": "ngrok-token" }
 }
@@ -395,6 +429,10 @@ or any path in `AWESOME_THINGS_CONFIG`). Every key mirrors an environment variab
 | `AWESOME_THINGS_TUNNEL` | Tunnel provider (`localtunnel`, `ngrok`, `frp`) | — |
 | `AWESOME_THINGS_DOMAIN` | Tunnel domain / subdomain | — |
 | `AWESOME_THINGS_URL_TOKEN` | Things URL-scheme token — needed for `evening`, reminder times (`--when 2026-09-12@11:00`) and checklist items. Things → Settings → General | — |
+| `AWESOME_THINGS_BACKEND` | `applescript` (Things3 app) or `cloud` (Things Cloud, no Mac) | `applescript` on macOS, `cloud` elsewhere |
+| `AWESOME_THINGS_CLOUD_EMAIL` | Things Cloud account email (cloud backend) | — |
+| `AWESOME_THINGS_CLOUD_PASSWORD` | Things Cloud account password (cloud backend) | — |
+| `AWESOME_THINGS_CLOUD_CACHE` | Path of the cloud cache file | `~/.local/share/awesome-things/cloud/<hash>.json` |
 | `NGROK_AUTHTOKEN` | ngrok auth token | — |
 | `FRP_SERVER_ADDR` | frp server address (required for frp) | — |
 | `FRP_SERVER_PORT` | frp server port | `7000` |
@@ -410,7 +448,10 @@ or any path in `AWESOME_THINGS_CONFIG`). Every key mirrors an environment variab
 
 ## How it works
 
-AppleScript is the only programmatic interface to Things3 on macOS. Each operation is a typed function that builds an AppleScript snippet, runs it via `osascript`, and parses the result. The four interfaces are thin layers over the same set of operations.
+Every operation has two implementations. The **AppleScript** one builds a snippet, runs it via
+`osascript` against the Things3 app and parses the result. The **cloud** one (`src/cloud/`) replays
+your Things Cloud history into memory, answers reads from it and commits writes back as new events.
+The four interfaces are thin layers over the same set of operations.
 
 | Module | Responsibility |
 |---|---|
@@ -586,8 +627,9 @@ bun run fix         # auto-fix lint & formatting (biome)
 
 ## Limitations
 
-- **macOS only** — Things3 has no API other than AppleScript.
-- Things3 must be installed and running.
+- **AppleScript backend:** macOS only; Things3 must be installed and running.
+- **Cloud backend:** relies on the unofficial Things Cloud protocol; recurring todos and headings
+  are read-only (repeating templates are hidden, headings are not created).
 - Operations identify items **by name** (or `id`); duplicate names act on the first match.
 
 ---

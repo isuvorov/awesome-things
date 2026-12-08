@@ -32,6 +32,28 @@ export const userConfigSchema = z
       .min(1)
       .optional()
       .describe('Tunnel domain or subdomain (AWESOME_THINGS_DOMAIN)'),
+    backend: z
+      .enum(['applescript', 'cloud'])
+      .optional()
+      .describe(
+        'Where operations run: the Things3 app via AppleScript, or Things Cloud with no Mac. Default: applescript on macOS, cloud elsewhere (AWESOME_THINGS_BACKEND)',
+      ),
+    cloud: z
+      .object({
+        email: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Things Cloud account email (AWESOME_THINGS_CLOUD_EMAIL)'),
+        password: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Things Cloud account password (AWESOME_THINGS_CLOUD_PASSWORD)'),
+      })
+      .strict()
+      .optional()
+      .describe('Things Cloud account for the cloud backend'),
     signIdentity: z
       .string()
       .min(1)
@@ -125,6 +147,9 @@ export function toEnvironment(config: UserConfig): Array<{ names: string[]; valu
   add(['AWESOME_THINGS_TUNNEL'], config.tunnel);
   add(['AWESOME_THINGS_DOMAIN'], config.domain);
   add(['AWESOME_THINGS_SIGN_IDENTITY'], config.signIdentity);
+  add(['AWESOME_THINGS_BACKEND'], config.backend);
+  add(['AWESOME_THINGS_CLOUD_EMAIL'], config.cloud?.email);
+  add(['AWESOME_THINGS_CLOUD_PASSWORD'], config.cloud?.password);
   for (const [key, suffix] of Object.entries(FRP_KEYS)) {
     add(
       [`AWESOME_THINGS_FRP_${suffix}`, `FRP_${suffix}`],

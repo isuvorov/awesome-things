@@ -1,6 +1,7 @@
 import { parseSimpleList } from '../tools/parsers.js';
 import type { ListAreasResult, ListTagsResult } from '../types.js';
 import { execute, tellThings } from '../utils/applescript.js';
+import { cloudOps } from './backend.js';
 
 /**
  * Coercing a list to string uses `AppleScript's text item delimiters`, which are
@@ -17,11 +18,15 @@ return out`);
 }
 
 export async function listTags(): Promise<ListTagsResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.listTags();
   const output = await execute(joinedNames('tags'));
   return { tags: parseSimpleList(output) };
 }
 
 export async function listAreas(): Promise<ListAreasResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.listAreas();
   const output = await execute(joinedNames('areas'));
   return { areas: parseSimpleList(output) };
 }

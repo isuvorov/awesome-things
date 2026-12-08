@@ -16,10 +16,13 @@ import {
   quoteString,
   tellThings,
 } from '../utils/applescript.js';
+import { cloudOps } from './backend.js';
 import { AmbiguousError, NotFoundError } from './errors.js';
 import { createTodo } from './todo-ops.js';
 
 export async function createProject(args: CreateProjectArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.createProject(args);
   const props: [string, string][] = [['name', quoteString(args.name)]];
 
   if (args.notes) {
@@ -70,6 +73,8 @@ function projectRef(args: DeleteProjectArgs): string {
  * Things3 moves the project's todos to the Trash along with it.
  */
 export async function deleteProject(args: DeleteProjectArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.deleteProject(args);
   const label = args.project_name ? `"${args.project_name}"` : `id:${args.id}`;
   const commands = [
     `set theProject to ${projectRef(args)}`,
@@ -87,6 +92,8 @@ export async function deleteProject(args: DeleteProjectArgs): Promise<ActionResu
 }
 
 export async function updateProject(args: UpdateProjectArgs): Promise<ActionResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.updateProject(args);
   const label = `"${args.project_name}"`;
 
   // Bind the project to a variable up front so a rename does not break the
@@ -143,6 +150,8 @@ export async function updateProject(args: UpdateProjectArgs): Promise<ActionResu
 }
 
 export async function listProjects(args: ListProjectsArgs): Promise<ListProjectsResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.listProjects(args);
   // Always fetch every project with its area and filter here. Things3 has no
   // `every project of area "X"` — that call fails with -1728.
   const script = tellThings(`
@@ -231,6 +240,8 @@ export async function resolveProjectId(name: string): Promise<string> {
 }
 
 export async function getProjectTodos(args: GetProjectTodosArgs): Promise<GetProjectTodosResult> {
+  const cloud = await cloudOps();
+  if (cloud) return cloud.getProjectTodos(args);
   const label = args.project_name ?? args.id;
   if (!label) throw new Error('Either id or project_name must be provided');
   const projectId = args.id ?? (await resolveProjectId(label));

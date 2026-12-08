@@ -1,4 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs';
+import { backendName } from '../api/backend.js';
 import { appDescription, appName, appVersion, defaultPort } from '../config.js';
 import { bold, cyan, dim, stripAnsi, useColor } from '../server/logger.js';
 
@@ -14,6 +15,7 @@ export interface AppInfo {
   node: string;
   port: number;
   things3: string;
+  backend: string;
 }
 
 export interface SourceInput {
@@ -52,6 +54,19 @@ function detectRuntime(): string {
   return `node ${process.version}`;
 }
 
+/** Which of the two backends the operations would run on — and what that needs. */
+function detectBackend(): string {
+  try {
+    if (backendName() === 'applescript') return 'applescript (Things3 app on this Mac)';
+    const email = process.env.AWESOME_THINGS_CLOUD_EMAIL;
+    return email
+      ? `cloud (Things Cloud as ${email})`
+      : 'cloud (AWESOME_THINGS_CLOUD_EMAIL not set)';
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
 function detectThings3(): string {
   for (const path of ['/Applications/Things3.app', '/System/Applications/Things3.app']) {
     try {
@@ -78,6 +93,7 @@ export function collectInfo(): AppInfo {
     node: process.version,
     port: defaultPort,
     things3: detectThings3(),
+    backend: detectBackend(),
   };
 }
 
@@ -93,6 +109,7 @@ const FIELD_LABELS: Array<[keyof AppInfo, string]> = [
   ['node', 'Node'],
   ['port', 'Port'],
   ['things3', 'Things3'],
+  ['backend', 'Backend'],
 ];
 
 /** ` ℹ awesome-things [Version]      0.0.6` — one aligned line per field. */

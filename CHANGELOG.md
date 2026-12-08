@@ -1,3 +1,10 @@
+# [1.10.0](https://github.com/isuvorov/awesome-things/compare/v1.9.0...v1.10.0) (2026-12-08)
+
+
+### Features
+
+* **cloud:** run every operation through Things Cloud without a Mac, and ship a Docker image for it ([1dbc783](https://github.com/isuvorov/awesome-things/commit/1dbc7832c2723068d8b6fde2e0aa44118d30ad3d))
+
 # [1.9.0](https://github.com/isuvorov/awesome-things/compare/v1.8.0...v1.9.0) (2026-11-14)
 
 

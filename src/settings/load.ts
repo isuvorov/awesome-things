@@ -66,6 +66,20 @@ export function applyUserConfig(
   return applied;
 }
 
+/**
+ * The file's own values, whatever the environment says. The launchd daemon has no shell
+ * environment, so it runs on the file's port and token — `things watch` needs exactly those
+ * even when the shell exports a different `AWESOME_THINGS_TOKEN`. Missing or broken → undefined.
+ */
+export function readUserConfig(path: string = configPath()): UserConfig | undefined {
+  if (!existsSync(path)) return undefined;
+  try {
+    return parseUserConfig(readFileSync(path, 'utf-8'), path);
+  } catch {
+    return undefined;
+  }
+}
+
 let current: AppliedConfig | undefined;
 
 /** Applied once per process, before anything reads `process.env`. */

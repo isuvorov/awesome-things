@@ -37,6 +37,12 @@ The user already runs a server. Use it instead of starting one:
 - ask the user to start it if it is down; do not start it yourself
 - if a stray process must be found: `lsof -nP -iTCP -sTCP:LISTEN` and `lsof -nP -iTCP | grep frpc`
 
+### Rebuild `lib/` yourself after every change in `src/`
+The user's `awesome-things` / `things` binary and the launchd daemon both run **this repo's
+`lib/cli.js`** (linked, not the npm release). A change that is only in `src/` does not exist for
+the user: run `bun run build` right after `bun run test` passes, before handing anything over —
+never leave it for the user. Building is not starting a server and is always safe.
+
 ### Verify against the real Things3 through that server
 Agent bash has no Apple Events access: `osascript` dies with -2741 and the Things3 dictionary never
 loads, with or without a sandbox. The user's server process does have the rights, so real
@@ -89,6 +95,7 @@ bun run fix         # Fix lint errors
 bun run start       # Start MCP server
 bun run server      # Start HTTP API server (port 32123)
 bun run cli         # Run CLI
+bun run cli watch "X"  # Live full-screen view of project X — needs a real TTY, the user's step
 ```
 
 ## Structure
@@ -145,6 +152,13 @@ src/
 │   ├── schema.ts         # zod schema, env mapping, JSON Schema generator
 │   ├── load.ts           # configPath, parse, applyUserConfig (env beats file)
 │   └── autoload.ts       # Side-effect import, first line of cli/server/mcp
+├── tui/                  # `things watch` — full-screen live view (read-only, no dependency)
+│   ├── app.ts            # runWatch: raw mode, alt screen, refresh loop, row-diff repaint
+│   ├── source.ts         # createSource, resolveEndpoint: local server by default, --direct opt-out
+│   ├── view.ts           # Pure frame rendering: state + size + now → lines
+│   ├── marks.ts          # Highlights for todos added / done / reopened / edited since last fetch
+│   ├── keys.ts           # Raw stdin → actions (QWERTY + Russian layout)
+│   └── text.ts           # Terminal column widths, truncate, wrap, ANSI-aware clip
 ├── tools/                # Output helpers (formatters, parsers, info)
 └── utils/                # applescript, auth, create-server, mcp-server, openapi, tunnel
 ```
@@ -264,6 +278,30 @@ src/
   user's step, like any server. Compose refuses to start without `AWESOME_THINGS_TOKEN`: without a
   TTY no banner is printed, so a generated token would be unknowable
 
+## Live View Rules (`things watch`, `src/tui/`)
+- **Read-only.** No key in the view may change Things3 — it watches an agent's work, it does not
+  compete with it
+- **Reads through the local server by default**, never Things3 directly: a terminal has no
+  Automation access (`-1743`), the daemon's launcher does. `--direct` is the opt-out. **Port and token are the daemon's**, not the shell's:
+  launchd gives it no shell env, so it serves on the plist / config-file values. Port: plist →
+  file → `defaultPort`. Tokens: plist → file → `AWESOME_THINGS_TOKEN`, a 401 tries the next one
+  (the shell token once differed and everything was `Unauthorized`). These go **only to
+  localhost**, never to a typed `--server`. `watch` never starts the server itself
+- The agent sandbox cannot read the plist or `~/.config` — `daemon status` there shows the
+  default port 32123 even when the daemon serves elsewhere. Find the real port with
+  `lsof -nP -a -p <pid> -iTCP` on the server pid from `ps`
+- **Fetches never overlap**: the next one is scheduled when the previous one ends (`setTimeout`
+  chain, never `setInterval`), and `r` during a fetch is a no-op
+- **A failed fetch keeps the last list on screen**; the error goes to the status line
+- **`view.ts` stays pure** — all layout lives there and is asserted on in `tests/tui.test.ts`;
+  `app.ts` only paints. Widths come from `text.ts` (the bin runs on Node, no `Bun.stringWidth`)
+- Every line is cut with `clip()` to the pane width; autowrap is off while the view runs
+- The terminal must be restored on every way out: `q`, Ctrl+C (raw mode: `\x03` byte), SIGTERM,
+  SIGHUP, `process.exit`
+- No TTY on either end → print one frame and exit; that is the only mode testable from bash
+- **The agent sandbox denies `openpty`** — the interactive mode cannot be run here (not even via
+  `script`). Cover it with `runWatch` on fake streams and hand the real run to the user
+
 ## Config File Rules
 - **`~/.config/awesome-things/config.json` is just another source of env vars.** `applyUserConfig()`
   copies it into `process.env`, never over a variable already set: flag > env > file > default.
@@ -288,7 +326,8 @@ src/
 - **23 tools** for managing Things3: todos, projects, tags, areas, move/remove/delete
 - **Two backends:** AppleScript (the only local interface to Things3 on macOS) and Things Cloud
   (`src/cloud/`, no Mac needed) — same operations, same results
-- **4 interfaces**: JS/TS API (`api.ts`), MCP server (`mcp.ts`), CLI (`cli.ts`), HTTP API (`server.ts`)
+- **4 interfaces**: JS/TS API (`api.ts`), MCP server (`mcp.ts`), CLI (`cli.ts`, incl. the
+  `watch` live view), HTTP API (`server.ts`)
 - Todos/projects are addressed by **id or name**; todo ops also take `ids` for batches
 - Zod schemas validate all inputs
 

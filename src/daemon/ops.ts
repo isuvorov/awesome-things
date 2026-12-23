@@ -205,6 +205,15 @@ async function readInstalledPlist(plistPath: string): Promise<InstalledPlist> {
   };
 }
 
+/**
+ * Port and token the installed agent was pinned with — `things watch` finds the local server
+ * through them without asking. Empty when no agent is installed (or not on macOS).
+ */
+export async function installedServer(): Promise<{ port?: number; token?: string }> {
+  const { port, token } = await readInstalledPlist(daemonPaths().plist);
+  return { port, token };
+}
+
 function logInfo(): DaemonLogInfo {
   const paths = daemonPaths();
   return {

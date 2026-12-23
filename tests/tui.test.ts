@@ -1,0 +1,661 @@
+import { describe, expect, test } from 'bun:test';
+import { EventEmitter } from 'node:events';
+import { LEAVE, runWatch } from '../src/tui/app.js';
+import { parseKeys } from '../src/tui/keys.js';
+import { liveMark, MARK_MS, type Marks, trackChanges } from '../src/tui/marks.js';
+import {
+  createSource,
+  httpReader,
+  LOCAL_DOWN_HINT,
+  resolveEndpoint,
+  type WatchSource,
+} from '../src/tui/source.js';
+import { clip, textWidth, truncate, wrap } from '../src/tui/text.js';
+import {
+  ago,
+  bodyLines,
+  localDay,
+  renderFrame,
+  renderPlain,
+  type WatchState,
+} from '../src/tui/view.js';
+import type { TodoItem } from '../src/types.js';
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escape stripping
+const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '');
+
+const todo = (id: string, name: string, overrides: Partial<TodoItem> = {}): TodoItem => ({
+  id,
+  name,
+  status: 'open',
+  notes: '',
+  dueDate: '',
+  tags: '',
+  project: '',
+  ...overrides,
+});
+
+const NOW = new Date(2026, 11, 23, 12, 0, 0).getTime();
+
+const state = (overrides: Partial<WatchState> = {}): WatchState => ({
+  title: 'Agent',
+  kind: 'project',
+  loading: false,
+  intervalMs: 5000,
+  showDone: true,
+  showNotes: false,
+  scroll: 0,
+  marks: new Map(),
+  updatedAt: NOW - 3000,
+  todos: [],
+  ...overrides,
+});
+
+// ── text ────────────────────────────────────────────────────────
+
+describe('textWidth', () => {
+  test('Latin and Cyrillic are one column a character', () => {
+    expect(textWidth('milk')).toBe(4);
+    expect(textWidth('молоко')).toBe(6);
+  });
+
+  test('emoji and CJK take two columns', () => {
+    expect(textWidth('🚀')).toBe(2);
+    expect(textWidth('日本')).toBe(4);
+    expect(textWidth('👍🏽')).toBe(2);
+  });
+
+  test('combining marks take none, emoji presentation turns a symbol wide', () => {
+    expect(textWidth('e\u0301')).toBe(1);
+    expect(textWidth('\u2600')).toBe(1);
+    expect(textWidth('\u2600\uFE0F')).toBe(2);
+  });
+});
+
+describe('truncate', () => {
+  test('keeps what fits and ends with an ellipsis', () => {
+    expect(truncate('Buy milk', 20)).toBe('Buy milk');
+    expect(truncate('Buy milk', 5)).toBe('Buy \u2026');
+    expect(textWidth(truncate('🚀🚀🚀', 4))).toBeLessThanOrEqual(4);
+    expect(truncate('anything', 0)).toBe('');
+  });
+});
+
+describe('wrap', () => {
+  test('breaks on words and collapses whitespace', () => {
+    expect(wrap('one  two three', 8)).toEqual(['one two', 'three']);
+  });
+
+  test('hard-breaks a word wider than the line', () => {
+    expect(wrap('abcdefghij', 4)).toEqual(['abcd', 'efgh', 'ij']);
+  });
+
+  test('an empty name is one empty line', () => {
+    expect(wrap('   ', 10)).toEqual(['']);
+  });
+
+  test('no line is wider than asked, emoji included', () => {
+    for (const line of wrap('Подсветка 🚀 изменений 🚀🚀 в панели', 7)) {
+      expect(textWidth(line)).toBeLessThanOrEqual(7);
+    }
+  });
+});
+
+describe('clip', () => {
+  test('escape sequences cost nothing and survive', () => {
+    const red = '\x1b[31mred\x1b[39m';
+    expect(clip(red, 10)).toBe(red);
+  });
+
+  test('a cut line ends with a full reset', () => {
+    const out = clip('\x1b[31mlong red text\x1b[39m', 4);
+    expect(stripAnsi(out)).toBe('long');
+    expect(out.endsWith('\x1b[0m')).toBe(true);
+  });
+});
+
+// ── marks ───────────────────────────────────────────────────────
+
+describe('trackChanges', () => {
+  const base = [todo('a', 'Alpha'), todo('b', 'Beta')];
+
+  test('the first load marks nothing', () => {
+    expect(trackChanges(undefined, base, new Map(), NOW).size).toBe(0);
+  });
+
+  test('new, done, reopened and changed todos are marked', () => {
+    const prev = [...base, todo('c', 'Gamma', { status: 'completed' }), todo('d', 'Delta')];
+    const next = [
+      todo('a', 'Alpha', { status: 'completed' }),
+      todo('b', 'Beta renamed'),
+      todo('c', 'Gamma'),
+      todo('d', 'Delta'),
+      todo('e', 'Epsilon'),
+    ];
+    const marks = trackChanges(prev, next, new Map(), NOW);
+    expect(marks.get('a')?.kind).toBe('done');
+    expect(marks.get('b')?.kind).toBe('changed');
+    expect(marks.get('c')?.kind).toBe('reopened');
+    expect(marks.has('d')).toBe(false);
+    expect(marks.get('e')).toEqual({ kind: 'new', at: NOW });
+  });
+
+  test('cancelling counts as done', () => {
+    const marks = trackChanges(base, [todo('a', 'Alpha', { status: 'canceled' })], new Map(), NOW);
+    expect(marks.get('a')?.kind).toBe('done');
+  });
+
+  test('an unchanged todo keeps its mark until it expires', () => {
+    const marks: Marks = new Map([['a', { kind: 'new', at: NOW }]]);
+    expect(trackChanges(base, base, marks, NOW + 1000).get('a')?.kind).toBe('new');
+    expect(trackChanges(base, base, marks, NOW + MARK_MS).has('a')).toBe(false);
+  });
+
+  test('a todo that is gone loses its mark', () => {
+    const marks: Marks = new Map([['b', { kind: 'new', at: NOW }]]);
+    expect(trackChanges(base, [base[0]!], marks, NOW).has('b')).toBe(false);
+  });
+
+  test('liveMark ignores expired marks', () => {
+    const marks: Marks = new Map([['a', { kind: 'new', at: NOW }]]);
+    expect(liveMark(marks, 'a', NOW + 1)?.kind).toBe('new');
+    expect(liveMark(marks, 'a', NOW + MARK_MS)).toBeUndefined();
+  });
+});
+
+// ── keys ────────────────────────────────────────────────────────
+
+describe('parseKeys', () => {
+  test('letters, Ctrl+C and F5', () => {
+    expect(parseKeys('r')).toEqual(['refresh']);
+    expect(parseKeys('q')).toEqual(['quit']);
+    expect(parseKeys('\x03')).toEqual(['quit']);
+    expect(parseKeys('\x1b[15~')).toEqual(['refresh']);
+  });
+
+  test('arrows in both cursor modes, paging, home and end', () => {
+    expect(parseKeys('\x1b[A\x1bOB')).toEqual(['up', 'down']);
+    expect(parseKeys('\x1b[5~\x1b[6~')).toEqual(['pageUp', 'pageDown']);
+    expect(parseKeys('\x1b[H\x1b[F')).toEqual(['top', 'bottom']);
+  });
+
+  test('the same keys work on a Russian layout', () => {
+    expect(parseKeys('кйсто')).toEqual(['refresh', 'quit', 'toggleDone', 'toggleNotes', 'down']);
+  });
+
+  test('several keys in one chunk, unknown keys and sequences ignored', () => {
+    expect(parseKeys('jjx')).toEqual(['down', 'down']);
+    expect(parseKeys('\x1b[24~r')).toEqual(['refresh']);
+    expect(parseKeys('\x1b')).toEqual([]);
+  });
+});
+
+// ── view ────────────────────────────────────────────────────────
+
+describe('helpers', () => {
+  test('ago', () => {
+    expect(ago(0)).toBe('just now');
+    expect(ago(12_000)).toBe('12s ago');
+    expect(ago(180_000)).toBe('3m ago');
+    expect(ago(7_200_000)).toBe('2h ago');
+  });
+
+  test('localDay', () => {
+    expect(localDay(NOW)).toBe('2026-12-23');
+  });
+});
+
+describe('bodyLines', () => {
+  const plain = (s: WatchState, width = 40) => bodyLines(s, width, NOW).map(stripAnsi);
+
+  test('open todos first, done ones under a rule', () => {
+    const lines = plain(
+      state({
+        todos: [
+          todo('1', 'Done one', { status: 'completed' }),
+          todo('2', 'Open one'),
+          todo('3', 'Dropped', { status: 'canceled' }),
+        ],
+      }),
+    );
+    expect(lines[0]).toBe(' \u25CB Open one');
+    expect(lines[2]).toStartWith('\u2500\u2500 done \u00B7 2 ');
+    expect(lines[3]).toBe(' \u2713 Done one');
+    expect(lines[4]).toBe(' \u2717 Dropped');
+  });
+
+  test('hidden done todos leave a count behind', () => {
+    const lines = plain(
+      state({ showDone: false, todos: [todo('1', 'Done', { status: 'completed' })] }),
+    );
+    expect(lines).toContain(' nothing open');
+    expect(lines.at(-1)).toContain('1 done hidden');
+  });
+
+  test('empty and not yet loaded', () => {
+    expect(plain(state({ todos: [] }))).toEqual([' no todos']);
+    expect(plain(state({ todos: undefined, loading: true }))).toEqual([' loading\u2026']);
+  });
+
+  test('a failed first load shows the error in the body', () => {
+    expect(plain(state({ todos: undefined, error: 'Project not found' }))[0]).toContain(
+      'Project not found',
+    );
+  });
+
+  test('due date, tags, notes, and the project only outside a project', () => {
+    const t = todo('1', 'Ship it', {
+      dueDate: '2026-12-24',
+      tags: 'agent, cli',
+      project: 'Launch',
+      notes: '\nfirst note line\nsecond',
+    });
+    expect(plain(state({ todos: [t] }))[1]).toBe('   \u2691 2026-12-24  #agent #cli');
+    expect(plain(state({ kind: 'list', todos: [t] }))[1]).toBe(
+      '   \u2691 2026-12-24  Launch  #agent #cli',
+    );
+    expect(plain(state({ showNotes: true, todos: [t] }))[2]).toBe('   first note line');
+  });
+
+  test('an overdue deadline is red, today is yellow', () => {
+    const lines = bodyLines(
+      state({
+        todos: [
+          todo('1', 'Late', { dueDate: '2026-12-01' }),
+          todo('2', 'Now', { dueDate: '2026-12-23' }),
+        ],
+      }),
+      40,
+      NOW,
+    );
+    expect(lines[1]).toContain('\x1b[31m');
+    expect(lines[3]).toContain('\x1b[33m');
+  });
+
+  test('a fresh change gets a gutter mark', () => {
+    const marks: Marks = new Map([['1', { kind: 'new', at: NOW }]]);
+    expect(plain(state({ marks, todos: [todo('1', 'Fresh')] }))[0]).toBe('\u258D\u25CB Fresh');
+  });
+
+  test('long names wrap under the name, not under the icon', () => {
+    const lines = plain(state({ todos: [todo('1', 'one two three four five')] }), 12);
+    expect(lines).toEqual([' \u25CB one two', '   three', '   four five']);
+  });
+});
+
+describe('renderFrame', () => {
+  const many = Array.from({ length: 30 }, (_, i) => todo(String(i), `Todo ${i}`));
+
+  test('exactly the terminal size, nothing wider', () => {
+    for (const columns of [12, 30, 44, 120]) {
+      const frame = renderFrame(
+        state({ title: 'Очень длинное название проекта 🚀', todos: many }),
+        { columns, rows: 10 },
+        NOW,
+      );
+      expect(frame.lines).toHaveLength(10);
+      for (const line of frame.lines)
+        expect(textWidth(stripAnsi(line))).toBeLessThanOrEqual(columns);
+    }
+  });
+
+  test('header counts and footer status', () => {
+    const frame = renderFrame(
+      state({ todos: [todo('1', 'A'), todo('2', 'B', { status: 'completed' })] }),
+      { columns: 60, rows: 8 },
+      NOW,
+    );
+    const lines = frame.lines.map(stripAnsi);
+    expect(lines[0]).toStartWith('\u25B8 Agent');
+    expect(lines[0]).toEndWith('1 open \u00B7 1 done');
+    expect(lines.at(-1)).toStartWith('\u25CF 3s ago');
+    expect(lines.at(-1)).toEndWith('r refresh  c done  n notes  q quit');
+  });
+
+  test('scrolling is clamped and shown in the status line', () => {
+    const frame = renderFrame(state({ todos: many, scroll: 999 }), { columns: 40, rows: 10 }, NOW);
+    expect(frame.bodyHeight).toBe(7);
+    expect(frame.maxScroll).toBe(23);
+    expect(frame.scroll).toBe(23);
+    expect(stripAnsi(frame.lines[2]!)).toBe(' \u25CB Todo 23');
+    expect(stripAnsi(frame.lines.at(-1)!)).toContain('\u219123');
+
+    const top = renderFrame(state({ todos: many }), { columns: 40, rows: 10 }, NOW);
+    expect(stripAnsi(top.lines.at(-1)!)).toContain('\u219323');
+  });
+
+  test('loading, errors and manual mode in the status line', () => {
+    const status = (s: Partial<WatchState>) =>
+      stripAnsi(renderFrame(state(s), { columns: 80, rows: 5 }, NOW).lines.at(-1)!);
+    expect(status({ loading: true })).toStartWith('\u27F3 updating');
+    expect(status({ loading: true, updatedAt: undefined })).toStartWith('\u27F3 loading');
+    expect(status({ error: 'HTTP 500' })).toStartWith('\u2717 HTTP 500');
+    expect(status({ intervalMs: 0 })).toContain('manual');
+  });
+
+  test('a narrow pane drops hints before it drops the status', () => {
+    const status = stripAnsi(renderFrame(state(), { columns: 22, rows: 5 }, NOW).lines.at(-1)!);
+    expect(status).toStartWith('\u25CF 3s ago');
+    expect(status).toEndWith('r \u21BB  q quit');
+    const tiny = stripAnsi(renderFrame(state(), { columns: 9, rows: 5 }, NOW).lines.at(-1)!);
+    expect(tiny).toBe('\u25CF 3s ago');
+  });
+
+  test('tiny terminals still get a frame', () => {
+    expect(renderFrame(state(), { columns: 40, rows: 1 }, NOW).lines).toHaveLength(1);
+    expect(renderFrame(state(), { columns: 40, rows: 2 }, NOW).lines).toHaveLength(2);
+  });
+});
+
+describe('renderPlain', () => {
+  test('header and the whole body, no status line', () => {
+    const out = stripAnsi(renderPlain(state({ todos: [todo('1', 'Only one')] }), 40, NOW));
+    expect(out.split('\n')).toEqual([
+      `\u25B8 Agent${' '.repeat(27)}1 open`,
+      '\u2500'.repeat(40),
+      ' \u25CB Only one',
+    ]);
+  });
+});
+
+// ── source ──────────────────────────────────────────────────────
+
+describe('createSource', () => {
+  test('nothing picked means Today', () => {
+    const source = createSource({});
+    expect(source.title).toBe('Today');
+    expect(source.kind).toBe('list');
+  });
+
+  test('project and area keep their names', () => {
+    expect(createSource({ project: 'Agent' })).toMatchObject({ title: 'Agent', kind: 'project' });
+    expect(createSource({ area: 'Work' })).toMatchObject({ title: 'Work', kind: 'area' });
+  });
+
+  test('one thing at a time, and no blank names', () => {
+    expect(() => createSource({ project: 'A', list: 'inbox' })).toThrow('one thing');
+    expect(() => createSource({ project: '  ' })).toThrow('blank');
+  });
+
+  test('a project is looked up by name once, then by its id', async () => {
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(url);
+      return Response.json({ project: 'Agent / CLI', id: 'P1', todos: [todo('1', 'A')] });
+    }) as unknown as typeof fetch;
+    const source = createSource({ project: 'Agent / CLI', server: 'http://h:1/', fetchImpl });
+    expect(await source.fetch()).toHaveLength(1);
+    await source.fetch();
+    expect(urls).toEqual([
+      'http://h:1/api/projects/Agent%20%2F%20CLI/todos',
+      'http://h:1/api/projects/Agent%20%2F%20CLI/todos?id=P1',
+    ]);
+  });
+});
+
+describe('httpReader', () => {
+  test('sends the bearer token and hits the list and area routes', async () => {
+    const seen: { url: string; auth?: string }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      seen.push({ url, auth: (init.headers as Record<string, string>).Authorization });
+      return Response.json({ todos: [] });
+    }) as unknown as typeof fetch;
+    const reader = httpReader('http://h:1', ['secret'], fetchImpl);
+    await reader.list('inbox');
+    await reader.area('Home & Garden');
+    expect(seen).toEqual([
+      { url: 'http://h:1/api/todos?list=inbox', auth: 'Bearer secret' },
+      { url: 'http://h:1/api/areas/Home%20%26%20Garden/todos', auth: 'Bearer secret' },
+    ]);
+  });
+
+  test('server errors carry the server message, 401 says how to fix it', async () => {
+    const answer = (status: number, body: unknown) =>
+      (async () => Response.json(body, { status })) as unknown as typeof fetch;
+    await expect(
+      httpReader('http://h:1', [], answer(404, { ok: false, error: 'Project not found' })).list(
+        'today',
+      ),
+    ).rejects.toThrow('Project not found');
+    await expect(
+      httpReader('http://h:1', [], answer(401, { ok: false, error: 'Unauthorized' })).list('today'),
+    ).rejects.toThrow('AWESOME_THINGS_TOKEN');
+  });
+
+  test('a server that is down is named', async () => {
+    const down = (async () => {
+      throw new Error('ECONNREFUSED');
+    }) as unknown as typeof fetch;
+    await expect(httpReader('http://h:1', [], down).list('today')).rejects.toThrow(
+      'http://h:1 does not answer (ECONNREFUSED)',
+    );
+    await expect(httpReader('http://h:1', [], down, 'start it').list('today')).rejects.toThrow(
+      'http://h:1 does not answer \u2014 start it (ECONNREFUSED)',
+    );
+  });
+});
+
+describe('resolveEndpoint', () => {
+  const base = { defaultPort: 32123 };
+
+  test('the local server is the default, with a hint for when it is down', () => {
+    expect(resolveEndpoint(base)).toEqual({
+      server: 'http://localhost:32123',
+      tokens: [],
+      downHint: LOCAL_DOWN_HINT,
+    });
+    expect(resolveEndpoint({ ...base, server: '' }).server).toBe('http://localhost:32123');
+  });
+
+  test('port: plist, then config file, then the default', () => {
+    const at = (input: object) => resolveEndpoint({ ...base, ...input }).server;
+    expect(at({ installed: { port: 4000 }, file: { port: 32121 } })).toBe('http://localhost:4000');
+    expect(at({ file: { port: 32121 } })).toBe('http://localhost:32121');
+  });
+
+  test('tokens: the daemon first, the shell last — a flag replaces them all', () => {
+    const installed = { token: 'plist' };
+    const file = { token: 'file' };
+    expect(resolveEndpoint({ ...base, installed, file, envToken: 'env' }).tokens).toEqual([
+      'plist',
+      'file',
+      'env',
+    ]);
+    expect(resolveEndpoint({ ...base, file, envToken: 'file' }).tokens).toEqual(['file']);
+    expect(
+      resolveEndpoint({ ...base, installed, file, envToken: 'env', token: 'flag' }).tokens,
+    ).toEqual(['flag']);
+  });
+
+  test('the daemon and file tokens never go to a server URL someone typed', () => {
+    const far = { ...base, server: 'https://far.away' };
+    expect(
+      resolveEndpoint({ ...far, installed: { token: 'plist' }, file: { token: 'f' } }),
+    ).toEqual({ server: 'https://far.away', tokens: [] });
+    expect(resolveEndpoint({ ...far, envToken: 'env' }).tokens).toEqual(['env']);
+  });
+
+  test('--direct skips the server, and cannot be combined with --server', () => {
+    expect(resolveEndpoint({ ...base, direct: true, installed: { token: 'plist' } })).toEqual({});
+    expect(() => resolveEndpoint({ ...base, direct: true, server: '' })).toThrow('exclude');
+  });
+});
+
+describe('httpReader token fallback', () => {
+  test('a 401 moves on to the next token, and the one that worked is kept', async () => {
+    const sent: Array<string | undefined> = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const auth = (init.headers as Record<string, string>).Authorization;
+      sent.push(auth);
+      return auth === 'Bearer good'
+        ? Response.json({ todos: [] })
+        : Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+    }) as unknown as typeof fetch;
+    const reader = httpReader('http://h:1', ['stale', 'good', 'never'], fetchImpl);
+    await reader.list('today');
+    await reader.list('today');
+    expect(sent).toEqual(['Bearer stale', 'Bearer good', 'Bearer good']);
+  });
+
+  test('when every token is refused the error says so', async () => {
+    const refuse = (async () =>
+      Response.json(
+        { ok: false, error: 'Unauthorized' },
+        { status: 401 },
+      )) as unknown as typeof fetch;
+    await expect(httpReader('http://h:1', ['a', 'b'], refuse).list('today')).rejects.toThrow(
+      'Unauthorized',
+    );
+  });
+});
+
+// ── app ─────────────────────────────────────────────────────────
+
+function fakeTerminal(columns = 40, rows = 12, tty = true) {
+  let output = '';
+  let raw = false;
+  const stdin = Object.assign(new EventEmitter(), {
+    isTTY: tty,
+    setRawMode(value: boolean) {
+      raw = value;
+      return stdin;
+    },
+    setEncoding() {},
+    resume() {},
+    pause() {},
+  });
+  const stdout = Object.assign(new EventEmitter(), {
+    isTTY: tty,
+    columns,
+    rows,
+    write(chunk: string) {
+      output += chunk;
+      return true;
+    },
+  });
+  return {
+    stdin: stdin as unknown as NodeJS.ReadStream,
+    stdout: stdout as unknown as NodeJS.WriteStream,
+    output: () => output,
+    clear: () => {
+      output = '';
+    },
+    isRaw: () => raw,
+    press: (keys: string) => stdin.emit('data', keys),
+  };
+}
+
+function fakeSource(answers: Array<TodoItem[] | Error>): WatchSource & { calls: number } {
+  const source = {
+    title: 'Agent',
+    kind: 'project' as const,
+    calls: 0,
+    async fetch() {
+      const answer = answers[Math.min(source.calls, answers.length - 1)]!;
+      source.calls++;
+      if (answer instanceof Error) throw answer;
+      return answer;
+    },
+  };
+  return source;
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+describe('runWatch', () => {
+  test('without a terminal it prints one frame and returns', async () => {
+    const term = fakeTerminal(40, 12, false);
+    const source = fakeSource([[todo('1', 'Piped')]]);
+    await runWatch(source, { intervalMs: 5000, stdin: term.stdin, stdout: term.stdout });
+    expect(source.calls).toBe(1);
+    expect(stripAnsi(term.output())).toContain('\u25CB Piped');
+    expect(term.output()).not.toContain('\x1b[?1049h');
+  });
+
+  test('draws, refreshes on r, toggles on c and restores the terminal on q', async () => {
+    const term = fakeTerminal();
+    const source = fakeSource([
+      [todo('1', 'First'), todo('2', 'Shipped', { status: 'completed' })],
+      [todo('1', 'First'), todo('2', 'Shipped', { status: 'completed' }), todo('3', 'Added')],
+    ]);
+    const done = runWatch(source, {
+      intervalMs: 0,
+      stdin: term.stdin,
+      stdout: term.stdout,
+      signals: [],
+    });
+    await tick();
+    expect(term.isRaw()).toBe(true);
+    expect(term.output()).toContain('\x1b[?1049h');
+    expect(stripAnsi(term.output())).toContain('First');
+    expect(source.calls).toBe(1);
+
+    term.clear();
+    term.press('r');
+    await tick();
+    expect(source.calls).toBe(2);
+    expect(stripAnsi(term.output())).toContain('Added');
+    // Only changed rows are repainted — the untouched first todo is not written again.
+    expect(stripAnsi(term.output())).not.toContain('First');
+
+    term.clear();
+    term.press('c');
+    expect(stripAnsi(term.output())).toContain('1 done hidden');
+
+    term.press('q');
+    await done;
+    expect(term.isRaw()).toBe(false);
+    expect(term.output().endsWith(LEAVE)).toBe(true);
+  });
+
+  test('refreshes on its own and keeps the last list when a fetch fails', async () => {
+    const term = fakeTerminal();
+    const source = fakeSource([[todo('1', 'Kept')], new Error('Things3 is not running')]);
+    const done = runWatch(source, {
+      intervalMs: 10,
+      stdin: term.stdin,
+      stdout: term.stdout,
+      signals: [],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(source.calls).toBeGreaterThanOrEqual(3);
+    const screen = stripAnsi(term.output());
+    expect(screen).toContain('Kept');
+    expect(screen).toContain('\u2717 Things3 is not running');
+    term.press('\x03');
+    await done;
+    const calls = source.calls;
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(source.calls).toBe(calls);
+  });
+
+  test('a key pressed during a fetch does not start a second one', async () => {
+    const term = fakeTerminal();
+    let release: (todos: TodoItem[]) => void = () => {};
+    let calls = 0;
+    const source: WatchSource = {
+      title: 'Slow',
+      kind: 'list',
+      fetch: () => {
+        calls++;
+        return new Promise((resolve) => {
+          release = resolve;
+        });
+      },
+    };
+    const done = runWatch(source, {
+      intervalMs: 0,
+      stdin: term.stdin,
+      stdout: term.stdout,
+      signals: [],
+    });
+    term.press('rrr');
+    await tick();
+    expect(calls).toBe(1);
+    release([todo('1', 'Late answer')]);
+    await tick();
+    expect(stripAnsi(term.output())).toContain('Late answer');
+    term.press('q');
+    await done;
+  });
+});

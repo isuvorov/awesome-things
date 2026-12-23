@@ -17,6 +17,7 @@
 
 **🤖 MCP server** — connect ChatGPT, Claude & Cursor to manage your tasks <br/>
 **⚙️ CLI** — automate from the terminal, cron jobs & pipelines (`thi`, `things`) <br/>
+**👀 Live view** — `things watch` keeps a project on screen in a terminal pane, refreshed every 5s <br/>
 **🌐 HTTP REST API** — build your own frontend; OpenAPI spec + Swagger UI included <br/>
 **📦 JS/TS API** — use Things3 as a fully-typed library <br/>
 **🔗 Built-in tunnels** — expose your Mac via localtunnel, ngrok or frp <br/>
@@ -203,6 +204,60 @@ things info --json
 ```
 
 </details>
+
+### As a live view in a terminal pane
+
+`things watch` takes over the terminal and keeps one project, area or list on screen, refreshing
+it every 5 seconds — put it in a split pane next to an AI agent and watch its todos appear and
+get ticked off. It only reads: nothing you press there changes Things3.
+
+```bash
+things watch "My Project"          # a project, by name or id (alias: things tui)
+things watch                       # Today
+things watch --list inbox          # any list: inbox | today | anytime | upcoming | someday | logbook
+things watch --area Work           # todos sitting directly in an area
+things watch "My Project" -i 2     # refresh every 2s (-i 0: only when you press r)
+things watch "My Project" --server https://my.domain   # another server
+things watch "My Project" --direct # no server: call Things3 from this terminal
+```
+
+```
+▸ My Project              4 open · 2 done
+──────────────────────────────────────────
+ ○ Render the frame without flicker
+   ⚑ 2026-12-20  #agent
+▍○ Write the tests                          ← just added by the agent
+ ○ Update the docs
+── done · 2 ───────────────────────────────
+▍✓ Parse the keys                           ← just ticked off
+ ✓ Read the CLI
+● 3s ago  r refresh  c done  n notes  q quit
+```
+
+**Next to an agent:** connect the agent to Things3 over MCP (see above), tell it to keep its plan
+as todos in one project, and run `things watch "<that project>"` in a split pane beside it — iTerm,
+Ghostty, Warp, tmux, anything. The pane follows the agent as it adds todos and completes them.
+
+| Key | |
+|---|---|
+| `r` / `F5` / `Enter` | Refresh now |
+| `↑` `↓` / `j` `k`, `PgUp` `PgDn` / `Space` `b`, `g` `G` | Scroll |
+| `c` | Show / hide completed todos (`--no-done` starts hidden) |
+| `n` | Show / hide the first line of notes (`--notes` starts shown) |
+| `q` / `Ctrl+C` | Quit |
+
+Keys work on a Russian layout too (`к` refreshes, `й` quits). A todo that was just added, completed or
+edited gets a coloured bar on the left for 30 seconds; overdue deadlines are red, today's
+yellow. Fetches never overlap, and a failed one keeps the last list on screen with the error in the
+status line. Piped (`things watch | cat`) it prints one frame and exits.
+
+It reads through the local server (`things daemon`), not Things3 itself: the server already has
+Automation access, so the terminal needs none. Port and token are the daemon's own, found without
+asking: port from the daemon's plist, then the config file; tokens from the plist, the config file
+and `AWESOME_THINGS_TOKEN`, tried in that order until one is accepted (`--token` replaces them).
+Those tokens only ever go to localhost. If the server is down the view says so and picks it up once
+it is back. `--direct` skips the server; on macOS the terminal then needs Automation access to
+Things3 itself (otherwise: `-1743`).
 
 ### As an HTTP REST API
 

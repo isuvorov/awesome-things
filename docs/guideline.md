@@ -80,6 +80,13 @@ src/
 │   ├── schema.ts         # userConfigSchema, toEnvironment, configJsonSchema
 │   ├── load.ts           # configPath, parseUserConfig, applyUserConfig, loadUserConfig
 │   └── autoload.ts       # Side-effect import that applies the file before config.ts runs
+├── tui/                  # `things watch` — full-screen live view, no dependency
+│   ├── app.ts            # runWatch: raw mode, alt screen, refresh loop, row-diff repaint
+│   ├── source.ts         # createSource (project / area / list), httpReader, resolveEndpoint
+│   ├── view.ts           # renderFrame, bodyLines, renderPlain — pure, every frame testable
+│   ├── marks.ts          # trackChanges, liveMark — new / done / reopened / changed highlights
+│   ├── keys.ts           # parseKeys — raw stdin → actions, Russian layout included
+│   └── text.ts           # textWidth, truncate, wrap, clip — terminal columns, emoji, ANSI
 ├── tools/                # Output helpers
 │   ├── formatters.ts     # CLI output formatting
 │   ├── info.ts           # `things info` — package, install source, environment
@@ -104,6 +111,7 @@ tests/
 ├── info.test.ts          # Install-source detection and info formatting
 ├── parsers.test.ts       # AppleScript output parsers
 ├── server.test.ts        # HTTP + MCP endpoints, resilience
+├── tui.test.ts           # watch: text widths, marks, keys, frames, sources, the loop on fake streams
 └── types.test.ts         # Unit tests for Zod schemas
 docs/
 ├── guideline.md          # Project guidelines (this file)
@@ -148,6 +156,7 @@ bun run cli                # Run CLI
 bun run cli daemon         # Make sure the background agent runs, then follow its logs
 bun run cli daemon install # Install the HTTP server as a launchd background agent
 bun run cli daemon logs -f # Follow the daemon logs
+bun run cli watch "X"      # Full-screen live view of project X (read-only, refreshes every 5s)
 
 # Testing
 bun run test               # Full: lint + types + unit tests + size-limit
@@ -532,10 +541,39 @@ Everything except the actual `launchctl`/`tail` calls is a pure function and cov
 `tests/daemon.test.ts`. The agent sandbox cannot write to `~/Library`, so `install` can only be
 verified by the user in a real terminal.
 
+### Live view (`tui/*.ts`, `things watch`)
+
+A read-only full-screen view of one project, area or list, meant for a terminal pane next to an
+agent that works through its todos. No TUI library: ANSI sequences on the alternate screen.
+
+| Rule | Why |
+|------|-----|
+| Fetches never overlap — the next one is scheduled when the previous one *ends* | A slow AppleScript call stretches the cycle instead of stacking `osascript` processes |
+| A failed fetch keeps the last list, the error goes to the status line | A server restart or a busy Things3 must not blank the pane |
+| A project is resolved by name once, then fetched by the id that came back | No second lookup per refresh, and renaming the project does not break the view |
+| `view.ts` is pure (state + size + now → lines) | Every frame is asserted on in `tests/tui.test.ts`; `app.ts` only paints |
+| Only changed rows are repainted, inside synchronized output (`?2026`) | No flicker on the 1s status tick; terminals without `?2026` ignore it |
+| Autowrap is off while the view runs | A line exactly as wide as the pane must not scroll the screen |
+| Widths come from `text.ts`, not `Bun.stringWidth` | The published bin runs on Node; names hold Cyrillic, emoji and CJK |
+| `clip()` cuts coloured lines and ends a cut with `\x1b[0m` | A colour opened before the cut never bleeds into the next row |
+| The terminal is restored on `q`, Ctrl+C, SIGTERM/SIGHUP and on `process.exit` | A crashed view must not leave the shell invisible and in raw mode |
+| No TTY on stdin or stdout → one frame, no colour unless `FORCE_COLOR` | `things watch \| cat` and scripts get the list and exit |
+| Reads through the local server by default, `--direct` calls Things3 in-process | A terminal has no Automation access (`-1743`); the daemon's launcher already has it |
+| Port: plist (`installedServer()`) → config file (`readUserConfig()`) → `defaultPort` | The daemon runs under launchd without the shell env — it serves on what the plist and the file say |
+| Tokens: `--token`, else plist → config file → `AWESOME_THINGS_TOKEN`, a 401 tries the next | The shell's token can differ from the daemon's (it once did: `Unauthorized`); only the server knows which is current. They go only to localhost, never to a typed `--server` |
+| A local server that is down is an error in the view, retried every interval | Starting the server is the user's step (`things daemon`), never `watch`'s |
+
+Marks: a todo added, completed/cancelled, reopened or edited since the previous fetch gets a
+coloured bar for `MARK_MS` (30s). The first load marks nothing. Keys are mapped on both QWERTY and
+the Russian ЙЦУКЕН layout.
+
+The interactive loop cannot be run inside the agent sandbox (`openpty` is denied); it is covered
+by `runWatch` tests on fake streams, and the real thing is the user's step.
+
 ### Interfaces
 - **JS/TS API** (`api.ts`) — `import { createTodo } from 'awesome-things'`
 - **MCP server** (`mcp.ts`) — stdio transport for Claude/Cursor
-- **CLI** (`cli.ts`) — `things add "Buy milk"`
+- **CLI** (`cli.ts`) — `things add "Buy milk"`, `things watch "Project"` (live view)
 - **HTTP server** (`server.ts`) — `curl http://localhost:32123/api/todos`
 - **Aggregator** (`index.ts`) — re-exports everything from `api.ts`
 

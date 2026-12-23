@@ -28,7 +28,7 @@ import {
   searchTodos,
   updateTodo,
 } from './api/todo-ops.js';
-import { appName, appVersion } from './config.js';
+import { appName, appVersion, defaultPort } from './config.js';
 import type { DaemonResult, InstallOptions } from './daemon/ops.js';
 import { errorMessage } from './server/errors.js';
 import { bold, cyan, dim, green, isInteractive, yellow } from './server/logger.js';
@@ -573,6 +573,92 @@ yargs(hideBin(process.argv))
     'Search todos by name',
     (y) => y.positional('query', { type: 'string', demandOption: true, describe: 'Search query' }),
     (argv) => run(() => searchTodos({ query: argv.query! }), fmt.formatSearch),
+  )
+
+  .command(
+    ['watch [project]', 'tui [project]'],
+    'Live full-screen view of a project, area or list — refreshes itself (read-only)',
+    (y) =>
+      y
+        .positional('project', {
+          type: 'string',
+          describe: 'Project to watch, by name (exact case wins) or id. Default: --list today',
+        })
+        .option('area', { type: 'string', alias: 'a', describe: 'Watch the todos of an area' })
+        .option('list', { choices: LIST_CHOICES, alias: 'l', describe: 'Watch a list' })
+        .option('interval', {
+          type: 'number',
+          alias: 'i',
+          default: 5,
+          describe: 'Seconds between refreshes (0 = only when you press r)',
+        })
+        .option('done', {
+          type: 'boolean',
+          default: true,
+          describe: 'Show completed todos (--no-done to start with them hidden; c toggles)',
+        })
+        .option('notes', {
+          type: 'boolean',
+          default: false,
+          describe: 'Show the first line of notes (n toggles)',
+        })
+        .option('server', {
+          type: 'string',
+          describe: `Server to read from (default: the local one, http://localhost:${defaultPort})`,
+        })
+        .option('token', {
+          type: 'string',
+          describe:
+            "Bearer token (default: the daemon's plist, the config file, then AWESOME_THINGS_TOKEN)",
+        })
+        .option('direct', {
+          type: 'boolean',
+          default: false,
+          describe:
+            'Skip the server and call Things3 / Things Cloud from here (on macOS this terminal then needs Automation access to Things3)',
+        }),
+    async (argv) => {
+      try {
+        const seconds = argv.interval;
+        if (!Number.isFinite(seconds) || (seconds !== 0 && seconds < 1)) {
+          throw new Error('--interval is in seconds: 0 (only on r) or at least 1');
+        }
+        const { createSource, resolveEndpoint } = await import('./tui/source.js');
+        const { runWatch } = await import('./tui/app.js');
+        // Only the local default needs the installed agent's port and token.
+        const local = !argv.direct && !argv.server;
+        const installed = local
+          ? await import('./daemon/ops.js')
+              .then((ops) => ops.installedServer())
+              .catch(() => undefined)
+          : undefined;
+        const { readUserConfig } = await import('./settings/load.js');
+        const endpoint = resolveEndpoint({
+          direct: argv.direct,
+          server: argv.server,
+          token: argv.token,
+          envToken: process.env.AWESOME_THINGS_TOKEN,
+          defaultPort,
+          installed,
+          file: local ? readUserConfig() : undefined,
+        });
+        const source = createSource({
+          project: argv.project,
+          area: argv.area,
+          list: argv.list,
+          ...endpoint,
+        });
+        await runWatch(source, {
+          intervalMs: seconds * 1000,
+          showDone: argv.done,
+          showNotes: argv.notes,
+        });
+        process.exit(0);
+      } catch (err) {
+        console.error('Error:', errorMessage(err));
+        process.exit(1);
+      }
+    },
   )
 
   // ── Project commands ──────────────────────────────────────────

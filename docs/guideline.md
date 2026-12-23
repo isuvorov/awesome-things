@@ -563,6 +563,11 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 | Tokens: `--token`, else plist → config file → `AWESOME_THINGS_TOKEN`, a 401 tries the next | The shell's token can differ from the daemon's (it once did: `Unauthorized`); only the server knows which is current. They go only to localhost, never to a typed `--server` |
 | A local server that is down is an error in the view, retried every interval | Starting the server is the user's step (`things daemon`), never `watch`'s |
 
+Signal tags (`NOW_TAG`, `YOU_TAG` in `view.ts`): an open todo tagged `you` waits for the owner and
+goes to a *waiting for you* block on top with its first note line, counted in the header; `now` is
+the agent's current step (`▶`, bold). `you` wins when both are set; done todos ignore them; neither
+is printed in the tag line. This is the contract the `life:agent-plan` skill writes against.
+
 Marks: a todo added, completed/cancelled, reopened or edited since the previous fetch gets a
 coloured bar for `MARK_MS` (30s). The first load marks nothing. Keys are mapped on both QWERTY and
 the Russian ЙЦУКЕН layout.

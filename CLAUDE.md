@@ -290,6 +290,11 @@ src/
 - The agent sandbox cannot read the plist or `~/.config` — `daemon status` there shows the
   default port 32123 even when the daemon serves elsewhere. Find the real port with
   `lsof -nP -a -p <pid> -iTCP` on the server pid from `ps`
+- **`#you` and `#now` are a contract** with agents that keep their plan in Things3 (skill
+  `life:agent-plan`, area *AI Space*): `you` = waits for the owner → top block with its note,
+  `now` = the agent's current step → `▶`. Renaming either breaks every agent prompt using them
+- **Keep your own plan there too**: this repo's agent works in project `awesome-things` (area
+  *AI Space*) — `#now` on the current step, `#you` only on what really waits for the user
 - **Fetches never overlap**: the next one is scheduled when the previous one ends (`setTimeout`
   chain, never `setInterval`), and `r` during a fetch is a no-op
 - **A failed fetch keeps the last list on screen**; the error goes to the status line

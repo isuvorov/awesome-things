@@ -1,4 +1,4 @@
-import { bold, cyan, dim, gray, green, red, yellow } from '../server/logger.js';
+import { bold, cyan, dim, gray, green, magenta, red, yellow } from '../server/logger.js';
 import type { TodoItem } from '../types.js';
 import { isOpen, liveMark, type MarkKind, type Marks } from './marks.js';
 import { clip, textWidth, truncate, wrap } from './text.js';
@@ -42,6 +42,31 @@ export interface Frame {
   scroll: number;
 }
 
+/**
+ * Tags an agent uses to talk to the owner through its plan. `now` is the step it works on,
+ * `you` is a todo that waits for the owner — those go to the very top of the view, because
+ * "what do you need from me right now" is the question the pane exists to answer.
+ */
+export const NOW_TAG = 'now';
+export const YOU_TAG = 'you';
+const SIGNAL_TAGS = new Set([NOW_TAG, YOU_TAG]);
+
+function tagList(tags: string): string[] {
+  return tags
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+}
+
+const hasTag = (todo: TodoItem, tag: string) =>
+  tagList(todo.tags).some((t) => t.toLowerCase() === tag);
+
+/** Open and waiting for the owner. Wins over `now` when a todo carries both. */
+export const isForYou = (todo: TodoItem) => isOpen(todo) && hasTag(todo, YOU_TAG);
+
+/** Open and being worked on right now. */
+export const isNow = (todo: TodoItem) => isOpen(todo) && !isForYou(todo) && hasTag(todo, NOW_TAG);
+
 /** Columns left of a todo's name: change mark, status icon, space. Wrapped lines indent as much. */
 const INDENT = 3;
 
@@ -79,11 +104,10 @@ export function ago(ms: number): string {
   return `${Math.floor(s / 3600)}h ago`;
 }
 
+/** `#a #b` — without `now` / `you`, which the icon and the section already say. */
 function hashTags(tags: string): string {
-  return tags
-    .split(',')
-    .map((tag) => tag.trim())
-    .filter(Boolean)
+  return tagList(tags)
+    .filter((tag) => !SIGNAL_TAGS.has(tag.toLowerCase()))
     .map((tag) => `#${tag}`)
     .join(' ');
 }
@@ -132,13 +156,19 @@ function todoLines(
   const room = Math.max(1, width - INDENT);
   const pad = ' '.repeat(INDENT);
   const gutter = mark ? MARK_COLOR[mark.kind]('\u258D') : ' ';
+  const forYou = isForYou(todo);
+  const current = isNow(todo);
   const icon =
     todo.status === 'completed'
       ? green('\u2713')
       : todo.status === 'canceled'
         ? gray('\u2717')
-        : cyan('\u25CB');
-  const paintName = open ? plain : dim;
+        : forYou
+          ? magenta('!')
+          : current
+            ? yellow('\u25B6')
+            : cyan('\u25CB');
+  const paintName = !open ? dim : forYou || current ? bold : plain;
 
   const lines = wrap(todo.name || '(untitled)', room).map(
     (line, i) => (i === 0 ? `${gutter}${icon} ` : pad) + paintName(line),
@@ -150,10 +180,12 @@ function todoLines(
   }
   // In a project every todo names that project — only lists and areas mix them.
   if (todo.project && state.kind !== 'project') meta.push({ text: todo.project, paint: gray });
-  if (todo.tags) meta.push({ text: hashTags(todo.tags), paint: open ? cyan : dim });
+  const tags = hashTags(todo.tags);
+  if (tags) meta.push({ text: tags, paint: open ? cyan : dim });
   if (meta.length > 0) lines.push(pad + fitPieces(meta, room));
 
-  if (state.showNotes && todo.notes) {
+  // What the owner has to do is usually spelled out in the notes — always show that line.
+  if ((state.showNotes || forYou) && todo.notes) {
     const note = firstNoteLine(todo.notes);
     if (note) lines.push(pad + dim(truncate(note, room)));
   }
@@ -161,14 +193,14 @@ function todoLines(
 }
 
 /** `── done · 5 ──────` across the whole width. */
-function rule(label: string, width: number): string {
+function rule(label: string, width: number, paint: Paint = dim): string {
   const head = `\u2500\u2500 ${label} `;
-  return dim(head + '\u2500'.repeat(Math.max(0, width - textWidth(head))));
+  return paint(head + '\u2500'.repeat(Math.max(0, width - textWidth(head))));
 }
 
 /**
- * Every body line, unscrolled: open todos in Things' own order, then the done ones under a
- * rule (or one line saying how many are hidden).
+ * Every body line, unscrolled: what waits for the owner first, then the other open todos in
+ * Things' own order, then the done ones under a rule (or one line saying how many are hidden).
  */
 export function bodyLines(state: WatchState, width: number, now: number): string[] {
   if (!state.todos) {
@@ -178,8 +210,15 @@ export function bodyLines(state: WatchState, width: number, now: number): string
   const today = localDay(now);
   const open = state.todos.filter(isOpen);
   const done = state.todos.filter((todo) => !isOpen(todo));
+  const forYou = open.filter(isForYou);
+  const rest = open.filter((todo) => !isForYou(todo));
   const lines: string[] = [];
-  for (const todo of open) lines.push(...todoLines(todo, state, width, now, today));
+  if (forYou.length > 0) {
+    lines.push(rule(`waiting for you \u00B7 ${forYou.length}`, width, magenta));
+    for (const todo of forYou) lines.push(...todoLines(todo, state, width, now, today));
+    if (rest.length > 0) lines.push('');
+  }
+  for (const todo of rest) lines.push(...todoLines(todo, state, width, now, today));
 
   if (done.length === 0) {
     if (open.length === 0) lines.push(dim(' no todos'));
@@ -198,19 +237,22 @@ export function bodyLines(state: WatchState, width: number, now: number): string
 
 function header(state: WatchState, width: number): string {
   const todos = state.todos;
-  const openCount = todos ? todos.filter(isOpen).length : 0;
-  const doneCount = todos ? todos.length - openCount : 0;
-  const counts = !todos
-    ? ''
-    : doneCount > 0
-      ? `${openCount} open \u00B7 ${doneCount} done`
-      : `${openCount} open`;
+  const counts: Piece[] = [];
+  if (todos) {
+    const openCount = todos.filter(isOpen).length;
+    const forYouCount = todos.filter(isForYou).length;
+    const doneCount = todos.length - openCount;
+    counts.push({ text: `${openCount} open`, paint: dim });
+    if (forYouCount > 0) counts.push({ text: ` \u00B7 ${forYouCount} for you`, paint: magenta });
+    if (doneCount > 0) counts.push({ text: ` \u00B7 ${doneCount} done`, paint: dim });
+  }
+  const countsWidth = piecesWidth(counts);
   const lead = `${cyan('\u25B8')} `;
-  const titleRoom = width - 2 - (counts ? textWidth(counts) + 2 : 0);
+  const titleRoom = width - 2 - (countsWidth ? countsWidth + 2 : 0);
   if (titleRoom < 6) return lead + bold(truncate(state.title, width - 2));
   const title = truncate(state.title, titleRoom);
-  const gap = width - 2 - textWidth(title) - textWidth(counts);
-  return `${lead}${bold(title)}${' '.repeat(Math.max(0, gap))}${dim(counts)}`;
+  const gap = width - 2 - textWidth(title) - countsWidth;
+  return `${lead}${bold(title)}${' '.repeat(Math.max(0, gap))}${paintPieces(counts)}`;
 }
 
 function footer(state: WatchState, width: number, now: number, above: number, below: number) {

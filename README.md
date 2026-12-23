@@ -222,21 +222,28 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 ```
 
 ```
-▸ My Project              4 open · 2 done
-──────────────────────────────────────────
- ○ Render the frame without flicker
-   ⚑ 2026-12-20  #agent
-▍○ Write the tests                          ← just added by the agent
- ○ Update the docs
-── done · 2 ───────────────────────────────
-▍✓ Parse the keys                           ← just ticked off
- ✓ Read the CLI
-● 3s ago  r refresh  c done  n notes  q quit
+▸ My Project       3 open · 1 for you · 1 done
+──────────────────────────────────────────────
+── waiting for you · 1 ───────────────────────
+ ! Sign and push the release                  ← tagged #you: the owner's move
+   git rebase -f -S origin/main && git push   ← its note, always shown
+ 
+ ▶ Render the frame without flicker           ← tagged #now: what the agent does
+   ⚑ 2026-12-20
+▍○ Write the tests                            ← just added by the agent
+── done · 1 ──────────────────────────────────
+▍✓ Parse the keys                             ← just ticked off
+● 3s ago      r refresh  c done  n notes  q quit
 ```
 
 **Next to an agent:** connect the agent to Things3 over MCP (see above), tell it to keep its plan
 as todos in one project, and run `things watch "<that project>"` in a split pane beside it — iTerm,
 Ghostty, Warp, tmux, anything. The pane follows the agent as it adds todos and completes them.
+
+Two tags turn the plan into a conversation. **`#you`** — the todo waits for you: it goes to a
+*waiting for you* block at the very top, with the first line of its notes, and the header counts it.
+**`#now`** — the step the agent is on, drawn with `▶`. Both match in any case and disappear from
+the tag line, since the icon already says it; once a todo is done they mean nothing.
 
 | Key | |
 |---|---|

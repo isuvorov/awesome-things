@@ -283,6 +283,59 @@ describe('bodyLines', () => {
   });
 });
 
+describe('now and you tags', () => {
+  const plain = (s: WatchState, width = 44) => bodyLines(s, width, NOW).map(stripAnsi);
+
+  test('what waits for the owner goes first, under its own rule, with its note', () => {
+    const lines = plain(
+      state({
+        todos: [
+          todo('1', 'Write the docs', { tags: 'now' }),
+          todo('2', 'Sign and push', { tags: 'you, git', notes: 'git rebase -f -S origin/main' }),
+          todo('3', 'Ship the skill'),
+        ],
+      }),
+    );
+    expect(lines[0]).toStartWith('\u2500\u2500 waiting for you \u00B7 1 ');
+    expect(lines[1]).toBe(' ! Sign and push');
+    expect(lines[2]).toBe('   #git');
+    expect(lines[3]).toBe('   git rebase -f -S origin/main');
+    expect(lines[4]).toBe('');
+    expect(lines[5]).toBe(' \u25B6 Write the docs');
+    expect(lines[6]).toBe(' \u25CB Ship the skill');
+  });
+
+  test('tags match in any case, and you wins over now', () => {
+    const lines = plain(state({ todos: [todo('1', 'Both', { tags: 'NOW, You' })] }));
+    expect(lines[1]).toBe(' ! Both');
+    expect(lines).toHaveLength(2);
+  });
+
+  test('a done todo loses its signal: no section, no icon, no tag', () => {
+    const lines = plain(
+      state({ todos: [todo('1', 'Pushed', { status: 'completed', tags: 'you' })] }),
+    );
+    expect(lines.join('\n')).not.toContain('waiting for you');
+    expect(lines).toContain(' \u2713 Pushed');
+  });
+
+  test('the header counts what waits for the owner', () => {
+    const frame = renderFrame(
+      state({
+        todos: [
+          todo('1', 'A', { tags: 'you' }),
+          todo('2', 'B'),
+          todo('3', 'C', { status: 'completed' }),
+        ],
+      }),
+      { columns: 60, rows: 8 },
+      NOW,
+    );
+    expect(stripAnsi(frame.lines[0]!)).toEndWith('2 open \u00B7 1 for you \u00B7 1 done');
+    expect(frame.lines[0]).toContain('\x1b[35m');
+  });
+});
+
 describe('renderFrame', () => {
   const many = Array.from({ length: 30 }, (_, i) => todo(String(i), `Todo ${i}`));
 

@@ -1,3 +1,11 @@
+# [1.12.0](https://github.com/isuvorov/awesome-things/compare/v1.11.0...v1.12.0) (2026-12-24)
+
+
+### Features
+
+* **cli:** make watch clickable — a todo opens in Things3, the title opens the project, links from notes open as they are ([7d4990a](https://github.com/isuvorov/awesome-things/commit/7d4990a7bcd8d9e7336f36c54412c92574fbf71d))
+* **cli:** name the terminal tab after what watch shows, flag it while todos wait for you, and report them to Rex as blocked ([12b3652](https://github.com/isuvorov/awesome-things/commit/12b365218d4dc3e6a93327a9155001af74be8dd7))
+
 # [1.11.0](https://github.com/isuvorov/awesome-things/compare/v1.10.0...v1.11.0) (2026-12-24)
 
 

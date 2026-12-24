@@ -1,3 +1,11 @@
+# [1.11.0](https://github.com/isuvorov/awesome-things/compare/v1.10.0...v1.11.0) (2026-12-24)
+
+
+### Features
+
+* **cli:** put #you todos on top of watch as waiting for you, and mark the #now step ([717ca00](https://github.com/isuvorov/awesome-things/commit/717ca00b5af4b3a9d73212ee0686de3d40c68bf4)), closes [#you](https://github.com/isuvorov/awesome-things/issues/you) [#now](https://github.com/isuvorov/awesome-things/issues/now)
+* **cli:** watch a project, area or list live in a terminal pane, read through the local server ([9ffd535](https://github.com/isuvorov/awesome-things/commit/9ffd535557de81214457caf4695e49223ab19a14))
+
 # [1.10.0](https://github.com/isuvorov/awesome-things/compare/v1.9.0...v1.10.0) (2026-12-08)
 
 

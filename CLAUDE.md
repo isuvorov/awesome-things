@@ -64,16 +64,11 @@ about Things3 behaviour. Use scratch objects (`__mvp-check-*`) and delete them a
   ```
 - **Messages:** one line, Conventional Commits, in the style of the existing history. No body, no
   Claude attribution, no co-author trailers.
-- **Signing is the user's step** — `~/.gnupg` is unreadable from the agent sandbox (`No secret key`).
-  Finish the task by printing exactly:
-  ```bash
-  git rebase -f -S origin/main && git push
-  ```
-  `-f` is not optional: without it the rebase is a no-op when the branch is already on top of the
-  upstream, so nothing is recreated and nothing gets signed.
-- **Checking signatures:** `git cat-file commit <sha> | grep gpgsig`. Never `git log %G?` — without
-  keyring access it reports `N` for signed commits too.
+- **The agent owns this repo: commit unsigned and `git push` yourself.** The user said so
+  outright — no signatures, no "run this command" hand-offs. `~/.gnupg` is unreadable from the
+  sandbox anyway. Never leave finished work unpushed waiting for the user, never ask them to sign
 - Pushing `main` triggers semantic-release: `feat:` → minor, published to npm automatically.
+  Run `bun run fix`, `bun run test` and `bun run build` before every push
 
 ### Sandbox limits
 `ps`, `kill`, `~/.gnupg` and Apple Events are all denied. Never pipe a `kill` through `2>/dev/null`

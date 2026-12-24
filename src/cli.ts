@@ -582,7 +582,8 @@ yargs(hideBin(process.argv))
       y
         .positional('project', {
           type: 'string',
-          describe: 'Project to watch, by name (exact case wins) or id. Default: --list today',
+          describe:
+            'Project to watch, by name (exact case wins) or id. Default: the project of this folder ("path: <repo root>" in its notes, or named like the folder in "AI Space")',
         })
         .option('area', { type: 'string', alias: 'a', describe: 'Watch the todos of an area' })
         .option('list', { choices: LIST_CHOICES, alias: 'l', describe: 'Watch a list' })
@@ -654,10 +655,14 @@ yargs(hideBin(process.argv))
           installed,
           file: local ? readUserConfig() : undefined,
         });
+        const nothingPicked =
+          argv.project === undefined && argv.area === undefined && argv.list === undefined;
+        const { gitRoot } = await import('./tui/folder.js');
         const source = createSource({
           project: argv.project,
           area: argv.area,
           list: argv.list,
+          folder: nothingPicked ? gitRoot(process.cwd()) : undefined,
           ...endpoint,
         });
         await runWatch(source, {

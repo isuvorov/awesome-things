@@ -1,13 +1,16 @@
+import { basename } from 'node:path';
 import { getAreaTodos } from '../api/area-ops.js';
-import { getProjectTodos } from '../api/project-ops.js';
+import { getProjectTodos, listProjects } from '../api/project-ops.js';
 import { listTodos } from '../api/todo-ops.js';
 import { errorMessage } from '../server/errors.js';
 import type {
   GetAreaTodosResult,
   GetProjectTodosResult,
+  ListProjectsResult,
   ListTodosResult,
   TodoItem,
 } from '../types.js';
+import { findFolderProject, missingProjectNotice } from './folder.js';
 import type { SourceKind } from './view.js';
 
 export type WatchList = 'inbox' | 'today' | 'anytime' | 'upcoming' | 'someday' | 'logbook';
@@ -19,12 +22,16 @@ export interface WatchSource {
   fetch(): Promise<TodoItem[]>;
   /** The watched thing in the Things3 app; a project's is known after its first fetch. */
   thingsUrl?(): string | undefined;
+  /** Not an error, not data: why the list is empty (a folder whose project does not exist yet). */
+  notice?(): string | undefined;
 }
 
 export interface SourceOptions {
   project?: string;
   area?: string;
   list?: WatchList;
+  /** A folder (the repo root): watch the project bound to it, see `folder.ts`. */
+  folder?: string;
   /** Base URL of a running awesome-things server; unset → call Things3 / Things Cloud directly. */
   server?: string;
   /** Bearer tokens to try in order; a 401 moves on to the next one. */
@@ -39,6 +46,7 @@ interface Reader {
   project(name: string, id: string | undefined): Promise<GetProjectTodosResult>;
   area(name: string): Promise<GetAreaTodosResult>;
   list(list: WatchList): Promise<ListTodosResult>;
+  projects(): Promise<ListProjectsResult>;
 }
 
 /** In-process: the same ops the CLI runs, on whichever backend is selected. */
@@ -46,6 +54,7 @@ const directReader: Reader = {
   project: (name, id) => getProjectTodos(id ? { id } : { project_name: name }),
   area: (name) => getAreaTodos({ area_name: name }),
   list: (list) => listTodos({ list }),
+  projects: () => listProjects({}),
 };
 
 /** A slow AppleScript call is fine; a server that never answers must not freeze the status. */
@@ -99,6 +108,7 @@ export function httpReader(
       ),
     area: (name) => get(`/api/areas/${encodeURIComponent(name)}/todos`),
     list: (list) => get(`/api/todos?list=${encodeURIComponent(list)}`),
+    projects: () => get('/api/projects'),
   };
 }
 
@@ -165,12 +175,53 @@ function nonBlank(value: string, what: string): string {
 }
 
 /**
- * Exactly one of project, area or list; nothing at all means Today. A project is resolved by
- * name once — every later refresh asks by the id that came back, so renaming the project
- * while it is watched does not break the view, and no refresh pays for a second lookup.
+ * The project bound to a folder. Until it exists the source answers an empty list and a
+ * notice, and looks again on every refresh — open `watch` first, let the agent create the
+ * project later. Once found it is fetched by id; a failed fetch forgets the id, so a project
+ * that was deleted or replaced is looked up again.
+ */
+function folderSource(reader: Reader, folder: string): WatchSource {
+  let id: string | undefined;
+  let title = basename(folder);
+  let notice: string | undefined;
+  return {
+    get title() {
+      return title;
+    },
+    kind: 'project',
+    async fetch() {
+      if (!id) {
+        const { projects } = await reader.projects();
+        const project = findFolderProject(projects, folder);
+        if (!project) {
+          notice = missingProjectNotice(folder);
+          return [];
+        }
+        id = project.id;
+        title = project.name;
+        notice = undefined;
+      }
+      try {
+        return (await reader.project(title, id)).todos;
+      } catch (err) {
+        id = undefined;
+        throw err;
+      }
+    },
+    thingsUrl: () => (id ? `things:///show?id=${encodeURIComponent(id)}` : undefined),
+    notice: () => notice,
+  };
+}
+
+/**
+ * Exactly one of project, area, list or folder. A project is resolved by name once — every
+ * later refresh asks by the id that came back, so renaming the project while it is watched
+ * does not break the view, and no refresh pays for a second lookup.
  */
 export function createSource(options: SourceOptions): WatchSource {
-  const picked = [options.project, options.area, options.list].filter((v) => v !== undefined);
+  const picked = [options.project, options.area, options.list, options.folder].filter(
+    (v) => v !== undefined,
+  );
   if (picked.length > 1) throw new Error('Watch one thing: a project, --area or --list');
   const reader =
     options.server !== undefined
@@ -191,6 +242,7 @@ export function createSource(options: SourceOptions): WatchSource {
       thingsUrl: () => (id ? `things:///show?id=${encodeURIComponent(id)}` : undefined),
     };
   }
+  if (options.folder !== undefined) return folderSource(reader, options.folder);
   if (options.area !== undefined) {
     const name = nonBlank(options.area, 'Area');
     return {

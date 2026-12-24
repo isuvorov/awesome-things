@@ -2,6 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { EventEmitter } from 'node:events';
 import { findUrls } from '../src/server/markdown.js';
 import { LEAVE, runWatch } from '../src/tui/app.js';
+import {
+  AGENT_AREA,
+  findFolderProject,
+  gitRoot,
+  missingProjectNotice,
+  normalizePath,
+  notePaths,
+  tildify,
+} from '../src/tui/folder.js';
 import { parseKeys } from '../src/tui/keys.js';
 import { liveMark, MARK_MS, type Marks, trackChanges } from '../src/tui/marks.js';
 import {
@@ -31,7 +40,7 @@ import {
   urlLabel,
   type WatchState,
 } from '../src/tui/view.js';
-import type { TodoItem } from '../src/types.js';
+import type { ProjectItem, TodoItem } from '../src/types.js';
 
 // Colours and hyperlinks both — what is left is what the terminal shows.
 const stripAnsi = stripEscapes;
@@ -967,5 +976,140 @@ describe('runWatch and the tab', () => {
     });
     expect(term.output()).not.toContain('\x1b]0;');
     expect(term.output()).not.toContain('7501');
+  });
+});
+
+// ── the project of a folder ─────────────────────────────────────
+
+const HOME = '/Users/me';
+const project = (overrides: Partial<ProjectItem>): ProjectItem => ({
+  id: 'P',
+  name: 'x',
+  status: 'open',
+  notes: '',
+  area: AGENT_AREA,
+  ...overrides,
+});
+
+describe('folder helpers', () => {
+  test('gitRoot walks up to the repo, or stays put outside one', () => {
+    const repo = new Set(['/Users/me/projects/app/.git']);
+    expect(gitRoot('/Users/me/projects/app/src/tui', (p) => repo.has(p))).toBe(
+      '/Users/me/projects/app',
+    );
+    expect(gitRoot('/tmp/scratch', () => false)).toBe('/tmp/scratch');
+  });
+
+  test('paths: ~ expanded, trailing slashes dropped, ~ put back for display', () => {
+    expect(normalizePath('~/projects/app/', HOME)).toBe('/Users/me/projects/app');
+    expect(normalizePath('/', HOME)).toBe('/');
+    expect(tildify('/Users/me/projects/app', HOME)).toBe('~/projects/app');
+    expect(tildify('/opt/app', HOME)).toBe('/opt/app');
+  });
+
+  test('path lines in notes, any case, any number', () => {
+    expect(notePaths('Goal: x\nPath: ~/projects/app\n  path:/opt/other/  ', HOME)).toEqual([
+      '/Users/me/projects/app',
+      '/opt/other',
+    ]);
+    expect(notePaths('no binding here, repo: https://github.com/x/y', HOME)).toEqual([]);
+  });
+});
+
+describe('findFolderProject', () => {
+  const dir = '/Users/me/projects/isuvorov-awesome-things';
+
+  test('a path line wins, whatever the name and the area', () => {
+    const bound = project({
+      id: 'A',
+      name: 'awesome-things',
+      area: 'Work',
+      notes: 'path: ~/projects/isuvorov-awesome-things',
+    });
+    const named = project({ id: 'B', name: 'isuvorov-awesome-things' });
+    expect(findFolderProject([named, bound], dir, HOME)?.id).toBe('A');
+  });
+
+  test('else the folder name, but only in the agents area', () => {
+    expect(
+      findFolderProject([project({ id: 'B', name: 'isuvorov-awesome-things' })], dir, HOME)?.id,
+    ).toBe('B');
+    expect(
+      findFolderProject([project({ name: 'isuvorov-awesome-things', area: 'Life' })], dir, HOME),
+    ).toBeUndefined();
+  });
+
+  test('an open project wins over a finished one', () => {
+    const old = project({ id: 'OLD', status: 'completed', notes: `path: ${dir}` });
+    const fresh = project({ id: 'NEW', notes: `path: ${dir}/` });
+    expect(findFolderProject([old, fresh], dir, HOME)?.id).toBe('NEW');
+  });
+
+  test('nothing bound, nothing found', () => {
+    expect(findFolderProject([project({ name: 'other' })], dir, HOME)).toBeUndefined();
+  });
+
+  test('the notice says how an agent binds the folder', () => {
+    expect(missingProjectNotice(`${HOME}/projects/app`, HOME)).toContain('path: ~/projects/app');
+  });
+});
+
+describe('folder source', () => {
+  test('waits for the project, then follows it by id', async () => {
+    const urls: string[] = [];
+    let projects: ProjectItem[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(url.replace('http://h:1', ''));
+      if (url.endsWith('/api/projects')) return Response.json({ projects });
+      return Response.json({ project: 'awesome-things', id: 'P1', todos: [todo('1', 'A')] });
+    }) as unknown as typeof fetch;
+    const dir = '/nowhere/isuvorov-awesome-things';
+    const source = createSource({ folder: dir, server: 'http://h:1', fetchImpl });
+    expect(source.title).toBe('isuvorov-awesome-things');
+
+    expect(await source.fetch()).toEqual([]);
+    expect(source.notice?.()).toContain('No project for /nowhere/isuvorov-awesome-things');
+    expect(source.thingsUrl?.()).toBeUndefined();
+
+    projects = [project({ id: 'P1', name: 'awesome-things', notes: `path: ${dir}` })];
+    expect(await source.fetch()).toHaveLength(1);
+    expect(source.title).toBe('awesome-things');
+    expect(source.notice?.()).toBeUndefined();
+    expect(source.thingsUrl?.()).toBe('things:///show?id=P1');
+
+    await source.fetch();
+    expect(urls).toEqual([
+      '/api/projects',
+      '/api/projects',
+      '/api/projects/awesome-things/todos?id=P1',
+      '/api/projects/awesome-things/todos?id=P1',
+    ]);
+  });
+
+  test('a failed fetch looks the project up again next time', async () => {
+    let fail = true;
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(url.replace('http://h:1', ''));
+      if (url.endsWith('/api/projects'))
+        return Response.json({ projects: [project({ id: 'P1', name: 'app' })] });
+      if (fail) return Response.json({ ok: false, error: 'Project not found' }, { status: 404 });
+      return Response.json({ project: 'app', id: 'P1', todos: [] });
+    }) as unknown as typeof fetch;
+    const source = createSource({ folder: '/x/app', server: 'http://h:1', fetchImpl });
+    await expect(source.fetch()).rejects.toThrow('Project not found');
+    fail = false;
+    await source.fetch();
+    expect(urls.filter((u) => u === '/api/projects')).toHaveLength(2);
+  });
+
+  test('the pane shows the notice instead of "no todos"', () => {
+    const lines = bodyLines(
+      state({ todos: [], notice: missingProjectNotice('/x/app', HOME) }),
+      60,
+      NOW,
+    );
+    expect(stripAnsi(lines.join(' '))).toContain('No project for /x/app');
+    expect(stripAnsi(lines.join(' '))).not.toContain('no todos');
   });
 });

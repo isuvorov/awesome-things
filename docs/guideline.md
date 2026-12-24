@@ -86,6 +86,7 @@ src/
 │   ├── view.ts           # renderFrame, bodyLines, renderPlain — pure, every frame testable
 │   ├── marks.ts          # trackChanges, liveMark — new / done / reopened / changed highlights
 │   ├── terminal.ts       # tabTitle, titleSequence (OSC 0), statusSequence (Rex OSC 7501), restore
+│   ├── folder.ts         # gitRoot, notePaths, findFolderProject — the project of the current folder
 │   ├── keys.ts           # parseKeys — raw stdin → actions, Russian layout included
 │   └── text.ts           # textWidth, truncate, wrap, clip — terminal columns, emoji, ANSI
 ├── tools/                # Output helpers
@@ -551,6 +552,8 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 |------|-----|
 | Fetches never overlap — the next one is scheduled when the previous one *ends* | A slow AppleScript call stretches the cycle instead of stacking `osascript` processes |
 | A failed fetch keeps the last list, the error goes to the status line | A server restart or a busy Things3 must not blank the pane |
+| No arguments → the project of the folder: git root → `path: <root>` in a project's notes (any area) → else named like the folder in *AI Space* (`AGENT_AREA`) | The same `things watch` in every tab finds its own agent's plan; the name may differ from the folder, the path line binds it |
+| A folder without a project shows a notice (not an error) and is looked up on every refresh; a failed fetch forgets the id | The pane can be opened before the agent creates the project, and follows it if it is replaced |
 | A project is resolved by name once, then fetched by the id that came back | No second lookup per refresh, and renaming the project does not break the view |
 | `view.ts` is pure (state + size + now → lines) | Every frame is asserted on in `tests/tui.test.ts`; `app.ts` only paints |
 | Only changed rows are repainted, inside synchronized output (`?2026`) | No flicker on the 1s status tick; terminals without `?2026` ignore it |

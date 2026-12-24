@@ -68,6 +68,8 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
   state.links = false;
   if (!stdin.isTTY || !stdout.isTTY) {
     state.todos = await source.fetch();
+    state.title = source.title;
+    state.notice = source.notice?.();
     state.loading = false;
     state.updatedAt = now();
     const text = renderPlain(state, stdout.columns || 80, now());
@@ -122,7 +124,10 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
         const todos = await source.fetch();
         state.marks = trackChanges(state.todos, todos, state.marks, now());
         state.todos = todos;
+        // A folder's project is found on the way: its name, link and notice can change.
+        state.title = source.title;
         state.titleUrl = source.thingsUrl?.();
+        state.notice = source.notice?.();
         state.error = undefined;
         state.updatedAt = now();
       } catch (err) {

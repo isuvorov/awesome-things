@@ -212,9 +212,9 @@ it every 5 seconds — put it in a split pane next to an AI agent and watch its 
 get ticked off. It only reads: nothing you press there changes Things3.
 
 ```bash
+things watch                       # the project of this folder (see below)
 things watch "My Project"          # a project, by name or id (alias: things tui)
-things watch                       # Today
-things watch --list inbox          # any list: inbox | today | anytime | upcoming | someday | logbook
+things watch --list today          # any list: inbox | today | anytime | upcoming | someday | logbook
 things watch --area Work           # todos sitting directly in an area
 things watch "My Project" -i 2     # refresh every 2s (-i 0: only when you press r)
 things watch "My Project" --server https://my.domain   # another server
@@ -238,8 +238,14 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 ```
 
 **Next to an agent:** connect the agent to Things3 over MCP (see above), tell it to keep its plan
-as todos in one project, and run `things watch "<that project>"` in a split pane beside it — iTerm,
-Ghostty, Warp, tmux, anything. The pane follows the agent as it adds todos and completes them.
+as todos in one project, and run `things watch` in a split pane beside it — Rex, iTerm, Ghostty,
+Warp, tmux, anything. The pane follows the agent as it adds todos and completes them.
+
+**One command for every tab.** With no arguments `watch` takes the git root of the current folder
+and shows the project bound to it: a project whose notes contain a line `path: ~/projects/my-repo`
+(any area), else a project in the *AI Space* area named exactly like the folder. No project yet —
+the pane says so and keeps looking, so it can be opened before the agent starts. Agents following
+the `life:agent-plan` skill write that `path:` line themselves.
 
 Two tags turn the plan into a conversation. **`#you`** — the todo waits for you: it goes to a
 *waiting for you* block at the very top, with the first line of its notes, and the header counts it.

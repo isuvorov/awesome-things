@@ -41,6 +41,8 @@ export interface WatchState {
   links?: boolean;
   /** Where the header title points: the project, area or list in Things3. */
   titleUrl?: string;
+  /** Why the list is empty when that is expected, e.g. a folder without a project yet. */
+  notice?: string;
 }
 
 export interface Size {
@@ -257,7 +259,9 @@ export function bodyLines(state: WatchState, width: number, now: number): string
   for (const todo of rest) lines.push(...todoLines(todo, state, width, now, today));
 
   if (done.length === 0) {
-    if (open.length === 0) lines.push(dim(' no todos'));
+    if (open.length === 0 && state.notice) {
+      lines.push(...wrap(state.notice, Math.max(1, width - 1)).map((line) => dim(` ${line}`)));
+    } else if (open.length === 0) lines.push(dim(' no todos'));
     return lines;
   }
   if (!state.showDone) {

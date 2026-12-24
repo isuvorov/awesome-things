@@ -153,6 +153,7 @@ src/
 │   ├── view.ts           # Pure frame rendering: state + size + now → lines
 │   ├── marks.ts          # Highlights for todos added / done / reopened / edited since last fetch
 │   ├── terminal.ts       # Tab title (OSC 0, push/pop) and Rex program status (OSC 7501)
+│   ├── folder.ts         # The project of the current folder: git root → `path:` line → folder name
 │   ├── keys.ts           # Raw stdin → actions (QWERTY + Russian layout)
 │   └── text.ts           # Terminal column widths, truncate, wrap, ANSI-aware clip
 ├── tools/                # Output helpers (formatters, parsers, info)
@@ -290,7 +291,11 @@ src/
   `life:agent-plan`, area *AI Space*): `you` = waits for the owner → top block with its note,
   `now` = the agent's current step → `▶`. Renaming either breaks every agent prompt using them
 - **Keep your own plan there too**: this repo's agent works in project `awesome-things` (area
-  *AI Space*) — `#now` on the current step, `#you` only on what really waits for the user
+  *AI Space*, notes hold `path: ~/projects/isuvorov-awesome-things`) — `#now` on the current
+  step, `#you` only on what really waits for the user
+- **`watch` with no arguments = the project of the folder** (`folder.ts`): git root, then a
+  `path: <root>` line in any project's notes, then a project named like the folder in *AI Space*.
+  The `path:` line is the contract with `life:agent-plan` — change it in both places or neither
 - **Fetches never overlap**: the next one is scheduled when the previous one ends (`setTimeout`
   chain, never `setInterval`), and `r` during a fetch is a no-op
 - **A failed fetch keeps the last list on screen**; the error goes to the status line

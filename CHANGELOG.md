@@ -1,3 +1,10 @@
+# [1.15.0](https://github.com/isuvorov/awesome-things/compare/v1.14.0...v1.15.0) (2026-12-24)
+
+
+### Features
+
+* **cli:** show every project bound to the folder in watch, one block per work, so a life manager running several works from one folder shows them all ([d933488](https://github.com/isuvorov/awesome-things/commit/d9334880287233dc2de05cc344a387ff4aec1c2c))
+
 # [1.14.0](https://github.com/isuvorov/awesome-things/compare/v1.13.0...v1.14.0) (2026-12-24)
 
 

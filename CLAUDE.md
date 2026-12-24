@@ -152,6 +152,7 @@ src/
 │   ├── source.ts         # createSource, resolveEndpoint: local server by default, --direct opt-out
 │   ├── view.ts           # Pure frame rendering: state + size + now → lines
 │   ├── marks.ts          # Highlights for todos added / done / reopened / edited since last fetch
+│   ├── terminal.ts       # Tab title (OSC 0, push/pop) and Rex program status (OSC 7501)
 │   ├── keys.ts           # Raw stdin → actions (QWERTY + Russian layout)
 │   └── text.ts           # Terminal column widths, truncate, wrap, ANSI-aware clip
 ├── tools/                # Output helpers (formatters, parsers, info)
@@ -298,6 +299,12 @@ src/
 - Every line is cut with `clip()` to the pane width; autowrap is off while the view runs.
   `clip()` knows OSC 8 hyperlinks: they cost no columns and a cut closes an open one — an unclosed
   link makes every following row clickable. A pipe never gets links (`state.links` stays false)
+- **The tab is part of the view**: `terminal.ts` names it (`📋 <title>`, `❗ <title> · N for you`)
+  and reports `#you` to Rex as OSC 7501 `blocked`. Write only on change, restore on every way
+  out, never into a pipe. There is no escape sequence for a tab icon — do not promise one
+- The user's terminal is **Rex** (Superlogical, libghostty, `TERM_PROGRAM=rex`). Its docs:
+  superlogical.com/rex/docs — program status, `rex` CLI, Lua. The app bundle and `rex` binary are
+  unreadable from the sandbox; the docs are the source
 - Links in notes come from `findUrls()` in `server/markdown.ts` — one definition of "a link" and
   of the unsafe schemes for the web page and the terminal. Never a second regex in `tui/`
 - The terminal must be restored on every way out: `q`, Ctrl+C (raw mode: `\x03` byte), SIGTERM,

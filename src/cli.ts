@@ -602,6 +602,12 @@ yargs(hideBin(process.argv))
           default: false,
           describe: 'Show the first line of notes (n toggles)',
         })
+        .option('title', {
+          type: 'boolean',
+          default: true,
+          describe:
+            'Name the terminal tab after what is watched (❗ while todos wait for you) and report them to Rex (--no-title to leave the tab alone)',
+        })
         .option('links', {
           type: 'boolean',
           default: true,
@@ -659,6 +665,7 @@ yargs(hideBin(process.argv))
           showDone: argv.done,
           showNotes: argv.notes,
           links: argv.links,
+          title: argv.title,
         });
         process.exit(0);
       } catch (err) {

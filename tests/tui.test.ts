@@ -11,6 +11,15 @@ import {
   resolveEndpoint,
   type WatchSource,
 } from '../src/tui/source.js';
+import {
+  base64Utf8,
+  POP_TITLE,
+  PUSH_TITLE,
+  restoreSequence,
+  statusSequence,
+  tabTitle,
+  titleSequence,
+} from '../src/tui/terminal.js';
 import { clip, hyperlink, stripEscapes, textWidth, truncate, wrap } from '../src/tui/text.js';
 import {
   ago,
@@ -661,7 +670,7 @@ describe('runWatch', () => {
     term.press('q');
     await done;
     expect(term.isRaw()).toBe(false);
-    expect(term.output().endsWith(LEAVE)).toBe(true);
+    expect(term.output().endsWith(LEAVE + restoreSequence())).toBe(true);
   });
 
   test('refreshes on its own and keeps the last list when a fetch fails', async () => {
@@ -842,5 +851,121 @@ describe('links in the view', () => {
       term.press('q');
       await done;
     }
+  });
+});
+
+// ── tab title and Rex status ────────────────────────────────────
+
+const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
+const fromB64 = (s: string) => Buffer.from(s, 'base64').toString('utf8');
+
+describe('tab title', () => {
+  test('the project, and a call when something waits for you', () => {
+    expect(tabTitle('awesome-things', [todo('1', 'A')])).toBe('\uD83D\uDCCB awesome-things');
+    expect(
+      tabTitle('awesome-things', [
+        todo('1', 'A', { tags: 'you' }),
+        todo('2', 'B', { tags: 'you' }),
+      ]),
+    ).toBe('\u2757 awesome-things \u00B7 2 for you');
+    expect(tabTitle('X', undefined)).toBe('\uD83D\uDCCB X');
+  });
+
+  test('OSC 0 with control characters made harmless', () => {
+    expect(titleSequence('a\x07b\x1bc')).toBe('\x1b]0;a b c\x07');
+  });
+});
+
+describe('Rex program status (OSC 7501)', () => {
+  test('todos tagged you make the pane blocked with a question', () => {
+    const seq = statusSequence('awesome-things', [
+      todo('1', 'Подписать коммит', { tags: 'you' }),
+      todo('2', 'Pick a logo', { tags: 'you' }),
+      todo('3', 'Working', { tags: 'now' }),
+    ]);
+    expect(seq).toBe(
+      `\x1b]7501;state=blocked:kind=question:app=awesome-things:title=${b64('awesome-things')}:msg=${b64('Подписать коммит (+1 more)')}\x1b\\`,
+    );
+  });
+
+  test('nothing waiting clears the record', () => {
+    expect(statusSequence('X', [todo('1', 'A', { tags: 'now' })])).toBe(
+      '\x1b]7501;state=clear\x1b\\',
+    );
+  });
+
+  test('values stay inside the protocol alphabet and limits, never cut mid-character', () => {
+    const encoded = base64Utf8('ж'.repeat(200), 192);
+    expect(encoded).toMatch(/^[A-Za-z0-9+/=]+$/);
+    expect(fromB64(encoded)).toBe('ж'.repeat(96));
+    expect(fromB64(base64Utf8('a\nb', 10))).toBe('a b');
+  });
+
+  test('restoring clears the status, empties the title and pops the saved one', () => {
+    expect(restoreSequence()).toBe(`\x1b]7501;state=clear\x1b\\\x1b]0;\x07${POP_TITLE}`);
+  });
+});
+
+describe('runWatch and the tab', () => {
+  test('saves the title, names the tab, calls for you, and puts it all back', async () => {
+    const term = fakeTerminal();
+    const source = fakeSource([
+      [todo('1', 'Work', { tags: 'now' })],
+      [todo('1', 'Work', { tags: 'now' }), todo('2', 'Sign it', { tags: 'you' })],
+    ]);
+    const done = runWatch(source, {
+      intervalMs: 0,
+      stdin: term.stdin,
+      stdout: term.stdout,
+      signals: [],
+    });
+    await tick();
+    expect(term.output()).toContain(PUSH_TITLE);
+    expect(term.output()).toContain(titleSequence('\uD83D\uDCCB Agent'));
+    expect(term.output()).toContain('\x1b]7501;state=clear');
+
+    term.clear();
+    term.press('r');
+    await tick();
+    expect(term.output()).toContain(titleSequence('\u2757 Agent \u00B7 1 for you'));
+    expect(term.output()).toContain('state=blocked:kind=question');
+
+    term.clear();
+    term.press('r');
+    await tick();
+    // Same answer, same tab: nothing rewritten.
+    expect(term.output()).not.toContain('\x1b]0;');
+
+    term.press('q');
+    await done;
+    expect(term.output().endsWith(restoreSequence())).toBe(true);
+  });
+
+  test('--no-title leaves the tab alone', async () => {
+    const term = fakeTerminal();
+    const done = runWatch(fakeSource([[todo('1', 'A', { tags: 'you' })]]), {
+      intervalMs: 0,
+      stdin: term.stdin,
+      stdout: term.stdout,
+      signals: [],
+      title: false,
+    });
+    await tick();
+    term.press('q');
+    await done;
+    expect(term.output()).not.toContain('\x1b]0;');
+    expect(term.output()).not.toContain('7501');
+    expect(term.output()).not.toContain(PUSH_TITLE);
+  });
+
+  test('a pipe never touches the tab', async () => {
+    const term = fakeTerminal(40, 12, false);
+    await runWatch(fakeSource([[todo('1', 'A', { tags: 'you' })]]), {
+      intervalMs: 5000,
+      stdin: term.stdin,
+      stdout: term.stdout,
+    });
+    expect(term.output()).not.toContain('\x1b]0;');
+    expect(term.output()).not.toContain('7501');
   });
 });

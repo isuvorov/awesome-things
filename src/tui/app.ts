@@ -3,6 +3,13 @@ import { stripAnsi, useColor } from '../server/logger.js';
 import { type Action, parseKeys } from './keys.js';
 import { trackChanges } from './marks.js';
 import type { WatchSource } from './source.js';
+import {
+  PUSH_TITLE,
+  restoreSequence,
+  statusSequence,
+  tabTitle,
+  titleSequence,
+} from './terminal.js';
 import { type Frame, renderFrame, renderPlain, type WatchState } from './view.js';
 
 export interface WatchOptions {
@@ -18,6 +25,8 @@ export interface WatchOptions {
   signals?: NodeJS.Signals[];
   /** OSC 8 hyperlinks on a terminal (default on). */
   links?: boolean;
+  /** Name the tab after what is watched and report #you todos to Rex (default on). */
+  title?: boolean;
 }
 
 /** Alternate screen, hidden cursor, no autowrap — the last column must not scroll the screen. */
@@ -67,8 +76,10 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
   }
 
   state.links = options.links ?? true;
+  const announce = options.title ?? true;
   return new Promise<void>((resolve, reject) => {
     let closed = false;
+    let told = '';
     let fetching = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let ticker: ReturnType<typeof setInterval> | undefined;
@@ -88,6 +99,17 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
       });
       shown = frame.lines;
       if (out) stdout.write(SYNC_START + out + SYNC_END);
+    }
+
+    /** Tab title and program status — written only when they change, not on every tick. */
+    function tell() {
+      if (closed || !announce) return;
+      const out =
+        titleSequence(tabTitle(state.title, state.todos)) +
+        statusSequence(state.title, state.todos);
+      if (out === told) return;
+      told = out;
+      stdout.write(out);
     }
 
     async function refresh() {
@@ -112,6 +134,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
       }
       if (closed) return;
       draw();
+      tell();
       if (state.intervalMs > 0) timer = setTimeout(kick, state.intervalMs);
     }
 
@@ -171,7 +194,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
     const onSignal = () => close();
     // Last resort: whatever kills the process, the user's shell must not stay invisible.
     const onExit = () => {
-      if (!closed) stdout.write(LEAVE);
+      if (!closed) stdout.write(LEAVE + (announce ? restoreSequence() : ''));
     };
 
     function teardown() {
@@ -188,7 +211,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
         // The terminal is already gone (SIGHUP) — nothing left to restore.
       }
       stdin.pause();
-      stdout.write(LEAVE);
+      stdout.write(LEAVE + (announce ? restoreSequence() : ''));
     }
 
     function close() {
@@ -210,7 +233,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
     stdout.on('resize', onResize);
     for (const signal of signals) process.on(signal, onSignal);
     process.on('exit', onExit);
-    stdout.write(ENTER);
+    stdout.write(ENTER + (announce ? PUSH_TITLE : ''));
     ticker = setInterval(() => {
       try {
         draw();
@@ -219,6 +242,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
       }
     }, TICK_MS);
     draw(true);
+    tell();
     kick();
   });
 }

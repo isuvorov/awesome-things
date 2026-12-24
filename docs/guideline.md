@@ -85,6 +85,7 @@ src/
 │   ├── source.ts         # createSource (project / area / list), httpReader, resolveEndpoint
 │   ├── view.ts           # renderFrame, bodyLines, renderPlain — pure, every frame testable
 │   ├── marks.ts          # trackChanges, liveMark — new / done / reopened / changed highlights
+│   ├── terminal.ts       # tabTitle, titleSequence (OSC 0), statusSequence (Rex OSC 7501), restore
 │   ├── keys.ts           # parseKeys — raw stdin → actions, Russian layout included
 │   └── text.ts           # textWidth, truncate, wrap, clip — terminal columns, emoji, ANSI
 ├── tools/                # Output helpers
@@ -557,6 +558,9 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 | Links are OSC 8 (`hyperlink()` in `text.ts`): todo → `things:///show?id=`, title → project / area (`show?query=`) / list, notes → `findUrls()` | Cmd+click needs no mouse mode, so text selection keeps working; `show` needs no URL-scheme token |
 | `clip()` skips OSC as well as CSI and closes a link it cut | An unclosed OSC 8 turns every following row into the same link |
 | `findUrls()` lives in `server/markdown.ts`, next to the renderer | The web page and the terminal agree on what a link in the notes is, and on the unsafe schemes |
+| Tab title via OSC 0, saved with `CSI 22;0t` and restored with an empty title + `CSI 23;0t` | The tab says what is watched and `❗ … · N for you`; a terminal without a title stack falls back to its default instead of keeping ours |
+| `#you` todos → Rex Program Status Protocol, OSC 7501 `state=blocked:kind=question`, base64 `title`/`msg` within 192/2048 bytes; none → `state=clear` | Rex marks an unfocused tab and the session picker; other terminals ignore unknown OSCs, as the protocol expects |
+| Title and status are written only when they change | Claude Code's once-a-second title rewrite restarts terminal animations — we do not repeat that |
 | Widths come from `text.ts`, not `Bun.stringWidth` | The published bin runs on Node; names hold Cyrillic, emoji and CJK |
 | `clip()` cuts coloured lines and ends a cut with `\x1b[0m` | A colour opened before the cut never bleeds into the next row |
 | The terminal is restored on `q`, Ctrl+C, SIGTERM/SIGHUP and on `process.exit` | A crashed view must not leave the shell invisible and in raw mode |

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { EventEmitter } from 'node:events';
+import { findUrls } from '../src/server/markdown.js';
 import { LEAVE, runWatch } from '../src/tui/app.js';
 import { parseKeys } from '../src/tui/keys.js';
 import { liveMark, MARK_MS, type Marks, trackChanges } from '../src/tui/marks.js';
@@ -10,19 +11,21 @@ import {
   resolveEndpoint,
   type WatchSource,
 } from '../src/tui/source.js';
-import { clip, textWidth, truncate, wrap } from '../src/tui/text.js';
+import { clip, hyperlink, stripEscapes, textWidth, truncate, wrap } from '../src/tui/text.js';
 import {
   ago,
   bodyLines,
   localDay,
   renderFrame,
   renderPlain,
+  thingsUrl,
+  urlLabel,
   type WatchState,
 } from '../src/tui/view.js';
 import type { TodoItem } from '../src/types.js';
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escape stripping
-const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '');
+// Colours and hyperlinks both — what is left is what the terminal shows.
+const stripAnsi = stripEscapes;
 
 const todo = (id: string, name: string, overrides: Partial<TodoItem> = {}): TodoItem => ({
   id,
@@ -710,5 +713,134 @@ describe('runWatch', () => {
     expect(stripAnsi(term.output())).toContain('Late answer');
     term.press('q');
     await done;
+  });
+});
+
+// ── links ───────────────────────────────────────────────────────
+
+const OSC = (url: string) => `\x1b]8;;${url}\x1b\\`;
+
+describe('hyperlink and clip', () => {
+  test('an OSC 8 link around the text, control characters dropped from the url', () => {
+    expect(hyperlink('https://a.b/c', 'x')).toBe(`${OSC('https://a.b/c')}x${OSC('')}`);
+    expect(hyperlink('https://a.b/\x1b]evil\x07', 'x')).toBe(
+      `${OSC('https://a.b/]evil')}x${OSC('')}`,
+    );
+  });
+
+  test('links cost no columns', () => {
+    const line = `${hyperlink('things:///show?id=1', 'Buy milk')} rest`;
+    expect(clip(line, 13)).toBe(line);
+    expect(textWidth(stripEscapes(line))).toBe(13);
+  });
+
+  test('a cut inside a link closes it, so it never spans the next rows', () => {
+    const out = clip(hyperlink('https://a.b', 'long link text'), 4);
+    expect(stripEscapes(out)).toBe('long');
+    expect(out.endsWith(`${OSC('')}\x1b[0m`)).toBe(true);
+  });
+
+  test('a cut after a closed link does not close it twice', () => {
+    const out = clip(`${hyperlink('https://a.b', 'ab')} and more`, 4);
+    expect(out).toBe(`${hyperlink('https://a.b', 'ab')} a\x1b[0m`);
+  });
+});
+
+describe('findUrls', () => {
+  test('markdown links, autolinks and bare urls in order, each once', () => {
+    expect(
+      findUrls(
+        'PR: https://github.com/x/y/pull/1. See [docs](https://docs.x.io/a_(b)) and <obsidian://open?vault=V&file=F>, again https://github.com/x/y/pull/1',
+      ),
+    ).toEqual([
+      'https://github.com/x/y/pull/1',
+      'https://docs.x.io/a_(b)',
+      'obsidian://open?vault=V&file=F',
+    ]);
+  });
+
+  test('unsafe schemes and plain text give nothing', () => {
+    expect(findUrls('[x](javascript:alert(1)) file:///etc/passwd no links here')).toEqual([]);
+  });
+});
+
+describe('links in the view', () => {
+  const linked = (overrides: Partial<WatchState> = {}) => state({ links: true, ...overrides });
+
+  test('icon and name open the todo in Things3', () => {
+    const [line] = bodyLines(linked({ todos: [todo('A1', 'Ship it')] }), 40, NOW);
+    expect(line).toContain(OSC('things:///show?id=A1'));
+    expect(stripEscapes(line!)).toBe(' \u25CB Ship it');
+  });
+
+  test('urls from the notes become a clickable meta line', () => {
+    const t = todo('1', 'Review', {
+      notes:
+        'PR https://github.com/isuvorov/awesome-things/pull/7 and [doc](obsidian://open?file=a)',
+    });
+    const lines = bodyLines(linked({ todos: [t] }), 80, NOW);
+    expect(stripEscapes(lines[1]!)).toBe(
+      '   \u2197 github.com/isuvorov/awesome-things/pull/7  \u2197 obsidian://open?file=a',
+    );
+    expect(lines[1]).toContain(OSC('https://github.com/isuvorov/awesome-things/pull/7'));
+    expect(lines[1]).toContain(OSC('obsidian://open?file=a'));
+  });
+
+  test('no links means no escape sequences of that kind, labels still shown', () => {
+    const t = todo('1', 'Review', { notes: 'https://example.com/x' });
+    const lines = bodyLines(state({ todos: [t] }), 40, NOW);
+    expect(lines.join('')).not.toContain('\x1b]8;');
+    expect(stripEscapes(lines[1]!)).toBe('   \u2197 example.com/x');
+  });
+
+  test('the header title points at the project', () => {
+    const frame = renderFrame(
+      linked({ titleUrl: thingsUrl('P1'), todos: [] }),
+      { columns: 40, rows: 5 },
+      NOW,
+    );
+    expect(frame.lines[0]).toContain(OSC('things:///show?id=P1'));
+  });
+
+  test('urlLabel drops the scheme and www for web pages only', () => {
+    expect(urlLabel('https://www.github.com/a/b/')).toBe('github.com/a/b');
+    expect(urlLabel('things:///show?id=1')).toBe('things:///show?id=1');
+  });
+
+  test('sources know where they live in Things3', async () => {
+    expect(createSource({ list: 'inbox' }).thingsUrl?.()).toBe('things:///show?id=inbox');
+    expect(createSource({ area: 'AI Space' }).thingsUrl?.()).toBe(
+      'things:///show?query=AI%20Space',
+    );
+    const fetchImpl = (async () =>
+      Response.json({ project: 'Agent', id: 'P1', todos: [] })) as unknown as typeof fetch;
+    const project = createSource({ project: 'Agent', server: 'http://h:1', fetchImpl });
+    expect(project.thingsUrl?.()).toBeUndefined();
+    await project.fetch();
+    expect(project.thingsUrl?.()).toBe('things:///show?id=P1');
+  });
+
+  test('a pipe never gets hyperlinks', async () => {
+    const term = fakeTerminal(40, 12, false);
+    const source = fakeSource([[todo('1', 'Piped', { notes: 'https://example.com' })]]);
+    await runWatch(source, { intervalMs: 5000, stdin: term.stdin, stdout: term.stdout });
+    expect(term.output()).not.toContain('\x1b]8;');
+  });
+
+  test('a terminal gets them unless --no-links', async () => {
+    for (const links of [true, false]) {
+      const term = fakeTerminal();
+      const done = runWatch(fakeSource([[todo('1', 'Clickable')]]), {
+        intervalMs: 0,
+        stdin: term.stdin,
+        stdout: term.stdout,
+        signals: [],
+        links,
+      });
+      await tick();
+      expect(term.output().includes(OSC('things:///show?id=1'))).toBe(links);
+      term.press('q');
+      await done;
+    }
   });
 });

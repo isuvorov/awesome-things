@@ -295,7 +295,11 @@ src/
 - **A failed fetch keeps the last list on screen**; the error goes to the status line
 - **`view.ts` stays pure** — all layout lives there and is asserted on in `tests/tui.test.ts`;
   `app.ts` only paints. Widths come from `text.ts` (the bin runs on Node, no `Bun.stringWidth`)
-- Every line is cut with `clip()` to the pane width; autowrap is off while the view runs
+- Every line is cut with `clip()` to the pane width; autowrap is off while the view runs.
+  `clip()` knows OSC 8 hyperlinks: they cost no columns and a cut closes an open one — an unclosed
+  link makes every following row clickable. A pipe never gets links (`state.links` stays false)
+- Links in notes come from `findUrls()` in `server/markdown.ts` — one definition of "a link" and
+  of the unsafe schemes for the web page and the terminal. Never a second regex in `tui/`
 - The terminal must be restored on every way out: `q`, Ctrl+C (raw mode: `\x03` byte), SIGTERM,
   SIGHUP, `process.exit`
 - No TTY on either end → print one frame and exit; that is the only mode testable from bash

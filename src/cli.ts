@@ -602,6 +602,12 @@ yargs(hideBin(process.argv))
           default: false,
           describe: 'Show the first line of notes (n toggles)',
         })
+        .option('links', {
+          type: 'boolean',
+          default: true,
+          describe:
+            'Clickable links (Cmd+click): todos open in Things3, urls from notes in the browser (--no-links if your terminal prints them as junk)',
+        })
         .option('server', {
           type: 'string',
           describe: `Server to read from (default: the local one, http://localhost:${defaultPort})`,
@@ -652,6 +658,7 @@ yargs(hideBin(process.argv))
           intervalMs: seconds * 1000,
           showDone: argv.done,
           showNotes: argv.notes,
+          links: argv.links,
         });
         process.exit(0);
       } catch (err) {

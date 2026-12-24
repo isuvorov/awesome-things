@@ -145,18 +145,39 @@ export function padEnd(s: string, width: number): string {
   return s + ' '.repeat(Math.max(0, width - textWidth(s)));
 }
 
+/** CSI (colours, cursor) and OSC (hyperlinks) sequences — both cost no columns. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escape sequences
-const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+const ESCAPE_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
+
+/** OSC 8 terminal hyperlink: Cmd+click (iTerm2, Ghostty, WezTerm, kitty) opens `url`. */
+export function hyperlink(url: string, text: string): string {
+  // A control character inside the url would end the sequence early and print the rest.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters
+  const safe = url.replace(/[\x00-\x1f\x7f]/g, '');
+  return `\x1b]8;;${safe}\x1b\\${text}\x1b]8;;\x1b\\`;
+}
+
+const LINK_END = '\x1b]8;;\x1b\\';
+/** An OSC 8 sequence with an empty url closes the link that is open. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching escape sequences
+const LINK_CLOSE_RE = /^\x1b\]8;[^;]*;(?:\x07|\x1b\\)$/;
+
+/** Removes every escape sequence — colours and hyperlinks. */
+export function stripEscapes(s: string): string {
+  return s.replace(ESCAPE_RE, '');
+}
 
 /**
  * Cuts an already coloured line to `width` columns. Escape sequences are copied through and
- * cost nothing; a line that had to be cut ends with a full reset, so a colour opened before
- * the cut never bleeds into the next row.
+ * cost nothing; a line that had to be cut closes an open hyperlink and ends with a full reset,
+ * so neither a colour nor a link opened before the cut bleeds into the next row.
  */
 export function clip(line: string, width: number): string {
   let out = '';
   let used = 0;
   let pos = 0;
+  let linkOpen = false;
+  const cut = () => `${out}${linkOpen ? LINK_END : ''}\x1b[0m`;
   const take = (text: string): boolean => {
     for (const g of graphemes(text)) {
       const w = graphemeWidth(g);
@@ -166,12 +187,13 @@ export function clip(line: string, width: number): string {
     }
     return true;
   };
-  for (const match of line.matchAll(ANSI_RE)) {
-    if (!take(line.slice(pos, match.index))) return `${out}\x1b[0m`;
+  for (const match of line.matchAll(ESCAPE_RE)) {
+    if (!take(line.slice(pos, match.index))) return cut();
     out += match[0];
+    if (match[0].startsWith('\x1b]8;')) linkOpen = !LINK_CLOSE_RE.test(match[0]);
     pos = match.index + match[0].length;
   }
-  return take(line.slice(pos)) ? out : `${out}\x1b[0m`;
+  return take(line.slice(pos)) ? out : cut();
 }
 
 /** Hard-breaks one word that is wider than the line. */

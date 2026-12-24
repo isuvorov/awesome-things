@@ -1,7 +1,18 @@
-import { bold, cyan, dim, gray, green, magenta, red, yellow } from '../server/logger.js';
+import {
+  bold,
+  brightBlue,
+  cyan,
+  dim,
+  gray,
+  green,
+  magenta,
+  red,
+  yellow,
+} from '../server/logger.js';
+import { findUrls } from '../server/markdown.js';
 import type { TodoItem } from '../types.js';
 import { isOpen, liveMark, type MarkKind, type Marks } from './marks.js';
-import { clip, textWidth, truncate, wrap } from './text.js';
+import { clip, hyperlink, textWidth, truncate, wrap } from './text.js';
 
 /**
  * Everything `watch` draws is computed here from plain data — no terminal, no clock, no
@@ -26,6 +37,10 @@ export interface WatchState {
   /** First body line on screen. */
   scroll: number;
   marks: Marks;
+  /** Emit OSC 8 hyperlinks — only on a terminal, never into a pipe. */
+  links?: boolean;
+  /** Where the header title points: the project, area or list in Things3. */
+  titleUrl?: string;
 }
 
 export interface Size {
@@ -66,6 +81,17 @@ export const isForYou = (todo: TodoItem) => isOpen(todo) && hasTag(todo, YOU_TAG
 
 /** Open and being worked on right now. */
 export const isNow = (todo: TodoItem) => isOpen(todo) && !isForYou(todo) && hasTag(todo, NOW_TAG);
+
+/** Opens the todo (or project) in the Things3 app — no URL-scheme token needed for `show`. */
+export function thingsUrl(id: string): string {
+  return `things:///show?id=${encodeURIComponent(id)}`;
+}
+
+/** `github.com/a/b` for a web url; app links (`obsidian://…`) stay as written. */
+export function urlLabel(url: string): string {
+  const web = /^https?:\/\/(?:www\.)?(.*?)\/?$/i.exec(url);
+  return web ? web[1]! : url;
+}
 
 /** Columns left of a todo's name: change mark, status icon, space. Wrapped lines indent as much. */
 const INDENT = 3;
@@ -169,14 +195,24 @@ function todoLines(
             ? yellow('\u25B6')
             : cyan('\u25CB');
   const paintName = !open ? dim : forYou || current ? bold : plain;
+  // Cmd+click on the icon or the name opens the todo in Things3.
+  const toThings: Paint = state.links ? (text) => hyperlink(thingsUrl(todo.id), text) : plain;
 
   const lines = wrap(todo.name || '(untitled)', room).map(
-    (line, i) => (i === 0 ? `${gutter}${icon} ` : pad) + paintName(line),
+    (line, i) => (i === 0 ? `${gutter}${toThings(icon)} ` : pad) + toThings(paintName(line)),
   );
 
   const meta: Piece[] = [];
   if (todo.dueDate) {
     meta.push({ text: `\u2691 ${todo.dueDate}`, paint: dueColor(todo.dueDate, today, open) });
+  }
+  // Links from the notes: what an agent ships — a PR, a doc, a page — one click away.
+  for (const url of findUrls(todo.notes)) {
+    const color = open ? brightBlue : dim;
+    meta.push({
+      text: `\u2197 ${urlLabel(url)}`,
+      paint: state.links ? (text) => hyperlink(url, color(text)) : color,
+    });
   }
   // In a project every todo names that project — only lists and areas mix them.
   if (todo.project && state.kind !== 'project') meta.push({ text: todo.project, paint: gray });
@@ -249,10 +285,12 @@ function header(state: WatchState, width: number): string {
   const countsWidth = piecesWidth(counts);
   const lead = `${cyan('\u25B8')} `;
   const titleRoom = width - 2 - (countsWidth ? countsWidth + 2 : 0);
-  if (titleRoom < 6) return lead + bold(truncate(state.title, width - 2));
+  const link = state.links && state.titleUrl ? state.titleUrl : undefined;
+  const paintTitle = (text: string) => (link ? hyperlink(link, bold(text)) : bold(text));
+  if (titleRoom < 6) return lead + paintTitle(truncate(state.title, width - 2));
   const title = truncate(state.title, titleRoom);
   const gap = width - 2 - textWidth(title) - countsWidth;
-  return `${lead}${bold(title)}${' '.repeat(Math.max(0, gap))}${paintPieces(counts)}`;
+  return `${lead}${paintTitle(title)}${' '.repeat(Math.max(0, gap))}${paintPieces(counts)}`;
 }
 
 function footer(state: WatchState, width: number, now: number, above: number, below: number) {

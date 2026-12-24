@@ -554,6 +554,9 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 | `view.ts` is pure (state + size + now → lines) | Every frame is asserted on in `tests/tui.test.ts`; `app.ts` only paints |
 | Only changed rows are repainted, inside synchronized output (`?2026`) | No flicker on the 1s status tick; terminals without `?2026` ignore it |
 | Autowrap is off while the view runs | A line exactly as wide as the pane must not scroll the screen |
+| Links are OSC 8 (`hyperlink()` in `text.ts`): todo → `things:///show?id=`, title → project / area (`show?query=`) / list, notes → `findUrls()` | Cmd+click needs no mouse mode, so text selection keeps working; `show` needs no URL-scheme token |
+| `clip()` skips OSC as well as CSI and closes a link it cut | An unclosed OSC 8 turns every following row into the same link |
+| `findUrls()` lives in `server/markdown.ts`, next to the renderer | The web page and the terminal agree on what a link in the notes is, and on the unsafe schemes |
 | Widths come from `text.ts`, not `Bun.stringWidth` | The published bin runs on Node; names hold Cyrillic, emoji and CJK |
 | `clip()` cuts coloured lines and ends a cut with `\x1b[0m` | A colour opened before the cut never bleeds into the next row |
 | The terminal is restored on `q`, Ctrl+C, SIGTERM/SIGHUP and on `process.exit` | A crashed view must not leave the shell invisible and in raw mode |

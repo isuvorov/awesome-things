@@ -231,6 +231,7 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
  ▶ Render the frame without flicker           ← tagged #now: what the agent does
    ⚑ 2026-12-20
 ▍○ Write the tests                            ← just added by the agent
+   ↗ github.com/me/repo/pull/7                ← a link from its notes, Cmd+click
 ── done · 1 ──────────────────────────────────
 ▍✓ Parse the keys                             ← just ticked off
 ● 3s ago      r refresh  c done  n notes  q quit
@@ -252,6 +253,11 @@ the tag line, since the icon already says it; once a todo is done they mean noth
 | `c` | Show / hide completed todos (`--no-done` starts hidden) |
 | `n` | Show / hide the first line of notes (`--notes` starts shown) |
 | `q` / `Ctrl+C` | Quit |
+
+**Clickable** (Cmd+click in iTerm2, Ghostty, WezTerm, kitty): a todo's circle or name opens it in
+Things3, the title opens the project, and every link in a todo's notes gets its own `↗ host/path`
+line — a PR, a doc, an `obsidian://` note. `--no-links` turns them off for a terminal that prints
+them as junk; a pipe never gets them.
 
 Keys work on a Russian layout too (`к` refreshes, `й` quits). A todo that was just added, completed or
 edited gets a coloured bar on the left for 30 seconds; overdue deadlines are red, today's

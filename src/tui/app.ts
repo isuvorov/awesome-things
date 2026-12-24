@@ -16,6 +16,8 @@ export interface WatchOptions {
   now?: () => number;
   /** Signals that close the view cleanly; tests pass none. */
   signals?: NodeJS.Signals[];
+  /** OSC 8 hyperlinks on a terminal (default on). */
+  links?: boolean;
 }
 
 /** Alternate screen, hidden cursor, no autowrap — the last column must not scroll the screen. */
@@ -54,6 +56,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
   const signals = options.signals ?? ['SIGINT', 'SIGTERM', 'SIGHUP'];
   const state = initialState(source, options);
 
+  state.links = false;
   if (!stdin.isTTY || !stdout.isTTY) {
     state.todos = await source.fetch();
     state.loading = false;
@@ -63,6 +66,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
     return;
   }
 
+  state.links = options.links ?? true;
   return new Promise<void>((resolve, reject) => {
     let closed = false;
     let fetching = false;
@@ -96,6 +100,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
         const todos = await source.fetch();
         state.marks = trackChanges(state.todos, todos, state.marks, now());
         state.todos = todos;
+        state.titleUrl = source.thingsUrl?.();
         state.error = undefined;
         state.updatedAt = now();
       } catch (err) {

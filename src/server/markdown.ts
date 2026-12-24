@@ -36,6 +36,28 @@ function link(url: string, text: string): string {
 // the sentence's, not the url's.
 const BARE_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]]/gi;
 
+// `[label](url)` — the url may hold one level of parentheses, like Wikipedia links do.
+const MD_LINK = /\[([^\]]+)\]\(\s*((?:[^\s()]|\([^\s()]*\))+)\s*\)/g;
+// `<scheme:…>` autolinks.
+const AUTOLINK = /<([a-z][a-z0-9+.-]*:[^\s<>]+)>/gi;
+
+/**
+ * Every safe url in a note, in the order they appear, each once — markdown links, autolinks
+ * and bare urls alike. `things watch` turns them into clickable terminal links.
+ */
+export function findUrls(text: string): string[] {
+  const found: Array<[number, string]> = [];
+  // A url already taken is blanked out (same length, so indices hold) before the next pass —
+  // otherwise the bare pass finds `https://x/a_(b` inside `[t](https://x/a_(b))` a second time.
+  const blank = (whole: string) => ' '.repeat(whole.length);
+  for (const m of text.matchAll(MD_LINK)) found.push([m.index, m[2]!]);
+  const noLinks = text.replace(MD_LINK, blank);
+  for (const m of noLinks.matchAll(AUTOLINK)) found.push([m.index, m[1]!]);
+  for (const m of noLinks.replace(AUTOLINK, blank).matchAll(BARE_URL)) found.push([m.index, m[0]]);
+  found.sort((a, b) => a[0] - b[0]);
+  return [...new Set(found.map(([, url]) => url).filter(isSafeUrl))];
+}
+
 const PH = '\u0000';
 
 /** Inline markdown of one block. Links and code are pulled out first so emphasis never reaches inside them. */
@@ -48,12 +70,10 @@ export function renderInline(text: string, links = true): string {
     hold(`<code>${escapeHtml(code.trim() || code)}</code>`),
   );
   if (links) {
-    s = s.replace(
-      /\[([^\]]+)\]\(\s*((?:[^\s()]|\([^\s()]*\))+)\s*\)/g,
-      (whole, label: string, url: string) =>
-        isSafeUrl(url) ? hold(link(url, renderInline(label, false))) : whole,
+    s = s.replace(MD_LINK, (whole, label: string, url: string) =>
+      isSafeUrl(url) ? hold(link(url, renderInline(label, false))) : whole,
     );
-    s = s.replace(/<([a-z][a-z0-9+.-]*:[^\s<>]+)>/gi, (whole, url: string) =>
+    s = s.replace(AUTOLINK, (whole, url: string) =>
       isSafeUrl(url) ? hold(link(url, escapeHtml(url))) : whole,
     );
     s = s.replace(BARE_URL, (url) => (isSafeUrl(url) ? hold(link(url, escapeHtml(url))) : url));

@@ -17,6 +17,8 @@ export interface WatchSource {
   title: string;
   kind: SourceKind;
   fetch(): Promise<TodoItem[]>;
+  /** The watched thing in the Things3 app; a project's is known after its first fetch. */
+  thingsUrl?(): string | undefined;
 }
 
 export interface SourceOptions {
@@ -186,16 +188,25 @@ export function createSource(options: SourceOptions): WatchSource {
         id = result.id ?? id;
         return result.todos;
       },
+      thingsUrl: () => (id ? `things:///show?id=${encodeURIComponent(id)}` : undefined),
     };
   }
   if (options.area !== undefined) {
     const name = nonBlank(options.area, 'Area');
-    return { title: name, kind: 'area', fetch: async () => (await reader.area(name)).todos };
+    return {
+      title: name,
+      kind: 'area',
+      fetch: async () => (await reader.area(name)).todos,
+      // Areas come back by name only; `show?query=` finds an area by its name.
+      thingsUrl: () => `things:///show?query=${encodeURIComponent(name)}`,
+    };
   }
   const list = options.list ?? 'today';
   return {
     title: list.charAt(0).toUpperCase() + list.slice(1),
     kind: 'list',
     fetch: async () => (await reader.list(list)).todos,
+    // The built-in lists have fixed ids in the URL scheme: inbox, today, upcoming, …
+    thingsUrl: () => `things:///show?id=${list}`,
   };
 }

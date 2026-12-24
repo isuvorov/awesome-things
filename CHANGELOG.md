@@ -1,3 +1,10 @@
+# [1.13.0](https://github.com/isuvorov/awesome-things/compare/v1.12.0...v1.13.0) (2026-12-24)
+
+
+### Features
+
+* **cli:** watch with no arguments shows the project of the current folder, bound by a path line in its notes, and waits for it to appear ([843fa02](https://github.com/isuvorov/awesome-things/commit/843fa02eefe562dd52e0ec1b1f764617a20cc608))
+
 # [1.12.0](https://github.com/isuvorov/awesome-things/compare/v1.11.0...v1.12.0) (2026-12-24)
 
 

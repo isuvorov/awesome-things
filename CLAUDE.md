@@ -6,6 +6,7 @@ Things3 JS/TS API, MCP server, CLI, and HTTP API — on macOS via AppleScript, a
 Docker) via Things Cloud.
 
 **Important:**
+- **Отвечает за проект — агент.** Commit and push to `main` yourself, unsigned, without asking
 - **The assistant's name in this repo is Гондон.** Answer to it, and use it when referring to yourself
 - **ALWAYS** update this file and docs/guideline.md when changing scripts, structure, dependencies, or commands — do it in the same step, not after
 - Run `bun run fix` if all ok run `bun run test` after each code change

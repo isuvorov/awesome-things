@@ -1,3 +1,10 @@
+# [1.14.0](https://github.com/isuvorov/awesome-things/compare/v1.13.0...v1.14.0) (2026-12-24)
+
+
+### Features
+
+* **cli:** treat the crown tag as waiting for the owner, and watch --tag to see one tag across every project ([322b65f](https://github.com/isuvorov/awesome-things/commit/322b65f8ce99038919ed584f261dd63f2dacb46b))
+
 # [1.13.0](https://github.com/isuvorov/awesome-things/compare/v1.12.0...v1.13.0) (2026-12-24)
 
 

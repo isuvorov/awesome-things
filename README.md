@@ -242,11 +242,18 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 as todos in one project, and run `things watch` in a split pane beside it — Rex, iTerm, Ghostty,
 Warp, tmux, anything. The pane follows the agent as it adds todos and completes them.
 
-**One command for every tab.** With no arguments `watch` takes the git root of the current folder
-and shows the project bound to it: a project whose notes contain a line `path: ~/projects/my-repo`
-(any area), else a project in the *AI Space* area named exactly like the folder. No project yet —
-the pane says so and keeps looking, so it can be opened before the agent starts. Agents following
-the `life:agent-plan` skill write that `path:` line themselves.
+**One command for every tab.** With no arguments `watch` shows the projects bound to the folder it
+runs in — by a line `path: ~/projects/my-repo` in a project's notes (any area):
+
+- every open project bound to this folder or below it — a life manager that runs several works
+  from one folder shows them all, one block per project, the 👑 ones on top;
+- else the projects bound to the nearest folder above, up to the git root;
+- else a project in the *AI Space* area named exactly like the repo folder.
+
+One project is one *work*, not one folder: a project can carry several `path:` lines (the folder the
+agent works in, the repo with the code), and one folder can have many projects. No project yet — the
+pane says so and keeps looking, so it can be opened before the agent starts. Agents following the
+`life:agent-plan` skill write the `path:` lines themselves.
 
 Two tags turn the plan into a conversation. **`👑`** (the crown) — the todo waits for you: it goes
 to a *waiting for you* block at the very top, with the first line of its notes, and the header

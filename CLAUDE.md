@@ -297,9 +297,12 @@ src/
   step, `👑` only on what really waits for the user
 - **This repo's agent owns the task-keeping process**: `watch`, the skill `life:agent-plan`
   (lifemanagers/skills) and §10 of the studio rules change together, by this agent, in one go
-- **`watch` with no arguments = the project of the folder** (`folder.ts`): git root, then a
-  `path: <root>` line in any project's notes, then a project named like the folder in *AI Space*.
-  The `path:` line is the contract with `life:agent-plan` — change it in both places or neither
+- **`watch` with no arguments = the projects of the folder** (`folder.ts`): open projects whose
+  `path:` lines point at cwd or below, else the nearest bound folder above (up to the git root),
+  else a project named like the repo folder in *AI Space*. **One project = one work, not one
+  folder**: `path:` is not unique (a life manager binds many works to one folder) and a project
+  may carry several. The `path:` line is the contract with `life:agent-plan` and studio rules §10
+  — change it in all three or none
 - **Fetches never overlap**: the next one is scheduled when the previous one ends (`setTimeout`
   chain, never `setInterval`), and `r` during a fetch is a no-op
 - **A failed fetch keeps the last list on screen**; the error goes to the status line

@@ -8,9 +8,10 @@ import type {
   GetProjectTodosResult,
   ListProjectsResult,
   ListTodosResult,
+  ProjectItem,
   TodoItem,
 } from '../types.js';
-import { findFolderProject, missingProjectNotice } from './folder.js';
+import { AGENT_AREA, findFolderProjects, missingProjectNotice } from './folder.js';
 import type { SourceKind } from './view.js';
 import { hasTag } from './view.js';
 
@@ -31,8 +32,10 @@ export interface SourceOptions {
   project?: string;
   area?: string;
   list?: WatchList;
-  /** A folder (the repo root): watch the project bound to it, see `folder.ts`. */
+  /** The folder `watch` runs in: the projects bound to it, see `folder.ts`. */
   folder?: string;
+  /** The repo root above `folder` — how far up a binding is looked for. */
+  root?: string;
   /**
    * Only todos with this tag. Alone it looks through Anytime — every active todo of every
    * project — so `--tag 👑` is everything that waits for the owner, across all agents.
@@ -180,41 +183,57 @@ function nonBlank(value: string, what: string): string {
   return value;
 }
 
+/** A folder re-reads the project list every this many fetches — a new work shows up within ~30s. */
+const RELIST_EVERY = 6;
+
 /**
- * The project bound to a folder. Until it exists the source answers an empty list and a
- * notice, and looks again on every refresh — open `watch` first, let the agent create the
- * project later. Once found it is fetched by id; a failed fetch forgets the id, so a project
- * that was deleted or replaced is looked up again.
+ * The projects bound to a folder (see `findFolderProjects`). One project reads like `watch
+ * "<project>"`; several come back as one list, each todo naming its project, and the view groups
+ * them. Nothing bound yet — an empty list and a notice, looked up again on every fetch, so the
+ * pane can be opened before the agent creates its project. A failed fetch forgets what it found.
  */
-function folderSource(reader: Reader, folder: string): WatchSource {
-  let id: string | undefined;
-  let title = basename(folder);
+function folderSource(reader: Reader, cwd: string, root: string): WatchSource {
+  let found: ProjectItem[] = [];
+  let fetches = 0;
   let notice: string | undefined;
+  const single = () => (found.length === 1 ? found[0] : undefined);
   return {
     get title() {
-      return title;
+      return single()?.name ?? basename(cwd);
     },
-    kind: 'project',
+    get kind(): SourceKind {
+      return found.length > 1 ? 'folder' : 'project';
+    },
     async fetch() {
-      if (!id) {
+      if (found.length === 0 || fetches % RELIST_EVERY === 0) {
         const { projects } = await reader.projects();
-        const project = findFolderProject(projects, folder);
-        if (!project) {
-          notice = missingProjectNotice(folder);
-          return [];
-        }
-        id = project.id;
-        title = project.name;
-        notice = undefined;
+        found = findFolderProjects(projects, cwd, root);
       }
+      fetches++;
+      if (found.length === 0) {
+        notice = missingProjectNotice(cwd);
+        return [];
+      }
+      notice = undefined;
       try {
-        return (await reader.project(title, id)).todos;
+        const todos: TodoItem[] = [];
+        for (const project of found) {
+          const result = await reader.project(project.name, project.id);
+          todos.push(...result.todos.map((t) => ({ ...t, project: t.project || project.name })));
+        }
+        return todos;
       } catch (err) {
-        id = undefined;
+        found = [];
         throw err;
       }
     },
-    thingsUrl: () => (id ? `things:///show?id=${encodeURIComponent(id)}` : undefined),
+    thingsUrl: () => {
+      const project = single();
+      if (project) return `things:///show?id=${encodeURIComponent(project.id)}`;
+      return found.length > 1
+        ? `things:///show?query=${encodeURIComponent(AGENT_AREA)}`
+        : undefined;
+    },
     notice: () => notice,
   };
 }
@@ -237,7 +256,9 @@ export function createSource(options: SourceOptions): WatchSource {
     get title() {
       return alone ? `#${tag}` : `${base.title} #${tag}`;
     },
-    kind: alone ? 'list' : base.kind,
+    get kind() {
+      return alone ? 'list' : base.kind;
+    },
     fetch: async () => (await base.fetch()).filter((todo) => hasTag(todo, tag)),
     thingsUrl: () => base.thingsUrl?.(),
     notice: () => base.notice?.(),
@@ -268,7 +289,9 @@ function baseSource(options: SourceOptions): WatchSource {
       thingsUrl: () => (id ? `things:///show?id=${encodeURIComponent(id)}` : undefined),
     };
   }
-  if (options.folder !== undefined) return folderSource(reader, options.folder);
+  if (options.folder !== undefined) {
+    return folderSource(reader, options.folder, options.root ?? options.folder);
+  }
   if (options.area !== undefined) {
     const name = nonBlank(options.area, 'Area');
     return {

@@ -4,7 +4,7 @@ import { findUrls } from '../src/server/markdown.js';
 import { LEAVE, runWatch } from '../src/tui/app.js';
 import {
   AGENT_AREA,
-  findFolderProject,
+  findFolderProjects,
   gitRoot,
   missingProjectNotice,
   normalizePath,
@@ -1016,8 +1016,9 @@ describe('folder helpers', () => {
   });
 });
 
-describe('findFolderProject', () => {
+describe('findFolderProjects', () => {
   const dir = '/Users/me/projects/isuvorov-awesome-things';
+  const ids = (found: ProjectItem[]) => found.map((p) => p.id);
 
   test('a path line wins, whatever the name and the area', () => {
     const bound = project({
@@ -1027,26 +1028,65 @@ describe('findFolderProject', () => {
       notes: 'path: ~/projects/isuvorov-awesome-things',
     });
     const named = project({ id: 'B', name: 'isuvorov-awesome-things' });
-    expect(findFolderProject([named, bound], dir, HOME)?.id).toBe('A');
+    expect(ids(findFolderProjects([named, bound], dir, dir, HOME))).toEqual(['A']);
   });
 
-  test('else the folder name, but only in the agents area', () => {
+  test('else the repo folder name, but only in the agents area', () => {
     expect(
-      findFolderProject([project({ id: 'B', name: 'isuvorov-awesome-things' })], dir, HOME)?.id,
-    ).toBe('B');
+      ids(
+        findFolderProjects([project({ id: 'B', name: 'isuvorov-awesome-things' })], dir, dir, HOME),
+      ),
+    ).toEqual(['B']);
     expect(
-      findFolderProject([project({ name: 'isuvorov-awesome-things', area: 'Life' })], dir, HOME),
-    ).toBeUndefined();
+      findFolderProjects(
+        [project({ name: 'isuvorov-awesome-things', area: 'Life' })],
+        dir,
+        dir,
+        HOME,
+      ),
+    ).toEqual([]);
   });
 
-  test('an open project wins over a finished one', () => {
+  test('finished projects never count', () => {
     const old = project({ id: 'OLD', status: 'completed', notes: `path: ${dir}` });
     const fresh = project({ id: 'NEW', notes: `path: ${dir}/` });
-    expect(findFolderProject([old, fresh], dir, HOME)?.id).toBe('NEW');
+    expect(ids(findFolderProjects([old, fresh], dir, dir, HOME))).toEqual(['NEW']);
+    expect(findFolderProjects([old], dir, dir, HOME)).toEqual([]);
+  });
+
+  const lm = '/Users/me/projects/isuvorov-lifemanager';
+  const works = [
+    project({ id: 'SALE', name: 'Распродажа', notes: `path: ${lm}/projects/sale` }),
+    project({
+      id: 'GROK',
+      name: 'grok-imagine-export',
+      notes: 'path: ~/projects/isuvorov-lifemanager',
+    }),
+    project({ id: 'HEALTH', name: 'Здоровье', notes: 'path: ~/projects/isuvorov-lifemanager' }),
+    project({ id: 'AT', name: 'awesome-things', notes: `path: ${dir}` }),
+  ];
+
+  test('one folder, many works: the repo root shows every project bound to it or below', () => {
+    expect(ids(findFolderProjects(works, lm, lm, HOME))).toEqual(['GROK', 'HEALTH', 'SALE']);
+  });
+
+  test('a work folder shows its own project', () => {
+    expect(ids(findFolderProjects(works, `${lm}/projects/sale`, lm, HOME))).toEqual(['SALE']);
+  });
+
+  test('a folder without its own binding gets the nearest one above, up to the repo root', () => {
+    expect(ids(findFolderProjects(works, `${lm}/memories`, lm, HOME))).toEqual(['GROK', 'HEALTH']);
+    expect(ids(findFolderProjects(works, `${dir}/src/tui`, dir, HOME))).toEqual(['AT']);
+  });
+
+  test('above every repo, everything below shows', () => {
+    expect(
+      findFolderProjects(works, '/Users/me/projects', '/Users/me/projects', HOME),
+    ).toHaveLength(4);
   });
 
   test('nothing bound, nothing found', () => {
-    expect(findFolderProject([project({ name: 'other' })], dir, HOME)).toBeUndefined();
+    expect(findFolderProjects([project({ name: 'other' })], dir, dir, HOME)).toEqual([]);
   });
 
   test('the notice says how an agent binds the folder', () => {
@@ -1166,5 +1206,71 @@ describe('the crown tag', () => {
     const source = createSource({ project: 'app', tag: 'bug', server: 'http://h:1', fetchImpl });
     expect(source.title).toBe('app #bug');
     expect((await source.fetch()).map((t) => t.id)).toEqual(['1']);
+  });
+});
+
+describe('a folder with several works', () => {
+  test('one fetch brings every project, the source turns into a folder', async () => {
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(url.replace('http://h:1', ''));
+      if (url.endsWith('/api/projects')) {
+        return Response.json({
+          projects: [
+            project({ id: 'A', name: 'alpha', notes: 'path: /x/lm' }),
+            project({ id: 'B', name: 'beta', notes: 'path: /x/lm/projects/b' }),
+          ],
+        });
+      }
+      const id = new URL(url).searchParams.get('id');
+      return Response.json({
+        project: '',
+        id,
+        todos: [todo(`${id}1`, `todo of ${id}`, { project: '' })],
+      });
+    }) as unknown as typeof fetch;
+    const source = createSource({
+      folder: '/x/lm',
+      root: '/x/lm',
+      server: 'http://h:1',
+      fetchImpl,
+    });
+    const todos = await source.fetch();
+    expect(source.kind).toBe('folder');
+    expect(source.title).toBe('lm');
+    expect(todos.map((t) => [t.id, t.project])).toEqual([
+      ['A1', 'alpha'],
+      ['B1', 'beta'],
+    ]);
+    expect(source.thingsUrl?.()).toBe('things:///show?query=AI%20Space');
+    for (let i = 0; i < 5; i++) await source.fetch();
+    // The project list is read again every sixth fetch, not every time.
+    expect(urls.filter((u) => u === '/api/projects')).toHaveLength(1);
+    await source.fetch();
+    expect(urls.filter((u) => u === '/api/projects')).toHaveLength(2);
+  });
+
+  test('the view groups by project, crowns still on top with their project named', () => {
+    const lines = bodyLines(
+      state({
+        kind: 'folder',
+        todos: [
+          todo('1', 'Post the stool', { project: 'Распродажа' }),
+          todo('2', 'Pick a price', { project: 'Распродажа', tags: '\u{1F451}' }),
+          todo('3', 'Export likes', { project: 'grok', tags: 'now' }),
+          todo('4', 'Export prompts', { project: 'grok' }),
+        ],
+      }),
+      44,
+      NOW,
+    ).map(stripAnsi);
+    expect(lines[0]).toStartWith('\u2500\u2500 waiting for you \u00B7 1 ');
+    expect(lines[1]).toBe(' ! Pick a price');
+    expect(lines[2]).toBe('   Распродажа');
+    expect(lines[4]).toStartWith('\u2500\u2500 Распродажа \u00B7 1 ');
+    expect(lines[5]).toBe(' \u25CB Post the stool');
+    expect(lines[7]).toStartWith('\u2500\u2500 grok \u00B7 2 ');
+    expect(lines[8]).toBe(' \u25B6 Export likes');
+    expect(lines[9]).toBe(' \u25CB Export prompts');
   });
 });

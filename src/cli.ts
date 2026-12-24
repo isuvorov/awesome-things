@@ -671,7 +671,8 @@ yargs(hideBin(process.argv))
           project: argv.project,
           area: argv.area,
           list: argv.list,
-          folder: nothingPicked ? gitRoot(process.cwd()) : undefined,
+          folder: nothingPicked ? process.cwd() : undefined,
+          root: nothingPicked ? gitRoot(process.cwd()) : undefined,
           tag: argv.tag,
           ...endpoint,
         });

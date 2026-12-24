@@ -69,6 +69,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
   if (!stdin.isTTY || !stdout.isTTY) {
     state.todos = await source.fetch();
     state.title = source.title;
+    state.kind = source.kind;
     state.notice = source.notice?.();
     state.loading = false;
     state.updatedAt = now();
@@ -126,6 +127,7 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
         state.todos = todos;
         // A folder's project is found on the way: its name, link and notice can change.
         state.title = source.title;
+        state.kind = source.kind;
         state.titleUrl = source.thingsUrl?.();
         state.notice = source.notice?.();
         state.error = undefined;

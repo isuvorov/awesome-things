@@ -44,32 +44,57 @@ export function notePaths(notes: string, home: string = homedir()): string[] {
   return [...notes.matchAll(/^\s*path:\s*(\S.*?)\s*$/gim)].map((m) => normalizePath(m[1]!, home));
 }
 
+/** `path` is `dir` itself or somewhere below it. */
+const within = (path: string, dir: string) =>
+  path === dir || path.startsWith(dir.endsWith('/') ? dir : `${dir}/`);
+
 /**
- * The project of `dir`: one whose notes say `path: <dir>` (any area), else one in
- * `AGENT_AREA` named exactly like the folder. Open projects win over finished ones.
+ * The projects `watch` shows when started in `cwd`, inside the repo `root`. A path line is
+ * not unique: a repo that hosts many works (a life manager) has one project per work, all
+ * bound to it.
+ *
+ * 1. Every open project bound to `cwd` or to a folder below it — all works under this folder.
+ * 2. Else the projects bound to the nearest folder above `cwd`, up to `root`.
+ * 3. Else an open project in `AGENT_AREA` named like the repo folder (plans without a path line).
+ *
+ * Finished projects never count. Sorted by bound path, then name.
  */
-export function findFolderProject(
+export function findFolderProjects(
   projects: ProjectItem[],
-  dir: string,
+  cwd: string,
+  root: string = cwd,
   home: string = homedir(),
-): ProjectItem | undefined {
-  const folder = normalizePath(dir, home);
-  const name = basename(folder);
-  const ordered = [
-    ...projects.filter((p) => p.status === 'open'),
-    ...projects.filter((p) => p.status !== 'open'),
-  ];
-  return (
-    ordered.find((p) => notePaths(p.notes ?? '', home).includes(folder)) ??
-    ordered.find((p) => p.area === AGENT_AREA && p.name === name)
-  );
+): ProjectItem[] {
+  const here = normalizePath(cwd, home);
+  const top = normalizePath(root, home);
+  const open = projects.filter((p) => p.status === 'open');
+  const bound = open
+    .map((project) => ({ project, paths: notePaths(project.notes ?? '', home) }))
+    .filter((b) => b.paths.length > 0);
+  const sorted = (picked: typeof bound, near: string) =>
+    picked
+      .map((b) => ({ ...b, key: b.paths.find((path) => within(path, near)) ?? b.paths[0]! }))
+      .sort((a, b) => a.key.localeCompare(b.key) || a.project.name.localeCompare(b.project.name))
+      .map((b) => b.project);
+
+  const below = bound.filter((b) => b.paths.some((path) => within(path, here)));
+  if (below.length > 0) return sorted(below, here);
+
+  for (let dir = here; within(dir, top); dir = dirname(dir)) {
+    const at = bound.filter((b) => b.paths.includes(dir));
+    if (at.length > 0) return sorted(at, dir);
+    if (dir === top || dirname(dir) === dir) break;
+  }
+
+  const named = open.find((p) => p.area === AGENT_AREA && p.name === basename(top));
+  return named ? [named] : [];
 }
 
 /** What the pane says while the folder has no project yet. */
 export function missingProjectNotice(dir: string, home: string = homedir()): string {
   const shown = tildify(normalizePath(dir, home), home);
   return (
-    `No project for ${shown} in Things yet — watching for it. An agent creates one with ` +
-    `life:agent-plan: area "${AGENT_AREA}", named "${basename(shown)}", "path: ${shown}" in its notes.`
+    `No project for ${shown} in Things yet \u2014 watching for it. An agent creates one with ` +
+    `life:agent-plan: area "${AGENT_AREA}", "path: ${shown}" in its notes.`
   );
 }

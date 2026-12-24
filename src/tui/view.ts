@@ -19,7 +19,8 @@ import { clip, hyperlink, textWidth, truncate, wrap } from './text.js';
  * Things3 — so a frame can be asserted on in a test exactly as it would appear on screen.
  */
 
-export type SourceKind = 'project' | 'area' | 'list';
+/** `folder`: several projects bound to one folder, shown grouped by project. */
+export type SourceKind = 'project' | 'area' | 'list' | 'folder';
 
 export interface WatchState {
   title: string;
@@ -185,6 +186,8 @@ function todoLines(
   width: number,
   now: number,
   today: string,
+  // In a project every todo names that project — only lists, areas and mixed folders need it.
+  showProject = state.kind !== 'project',
 ): string[] {
   const open = isOpen(todo);
   const mark = liveMark(state.marks, todo.id, now);
@@ -223,8 +226,7 @@ function todoLines(
       paint: state.links ? (text) => hyperlink(url, color(text)) : color,
     });
   }
-  // In a project every todo names that project — only lists and areas mix them.
-  if (todo.project && state.kind !== 'project') meta.push({ text: todo.project, paint: gray });
+  if (todo.project && showProject) meta.push({ text: todo.project, paint: gray });
   const tags = hashTags(todo.tags);
   if (tags) meta.push({ text: tags, paint: open ? cyan : dim });
   if (meta.length > 0) lines.push(pad + fitPieces(meta, room));
@@ -263,7 +265,20 @@ export function bodyLines(state: WatchState, width: number, now: number): string
     for (const todo of forYou) lines.push(...todoLines(todo, state, width, now, today));
     if (rest.length > 0) lines.push('');
   }
-  for (const todo of rest) lines.push(...todoLines(todo, state, width, now, today));
+  if (state.kind === 'folder') {
+    // Several works in one folder: a rule per project, its name not repeated under each todo.
+    const groups = new Map<string, TodoItem[]>();
+    for (const todo of rest) groups.set(todo.project, [...(groups.get(todo.project) ?? []), todo]);
+    let first = true;
+    for (const [project, todos] of groups) {
+      if (!first) lines.push('');
+      first = false;
+      lines.push(rule(`${project || 'no project'} \u00B7 ${todos.length}`, width, cyan));
+      for (const todo of todos) lines.push(...todoLines(todo, state, width, now, today, false));
+    }
+  } else {
+    for (const todo of rest) lines.push(...todoLines(todo, state, width, now, today));
+  }
 
   if (done.length === 0) {
     if (open.length === 0 && state.notice) {

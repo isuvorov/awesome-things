@@ -90,6 +90,7 @@ src/
 │   ├── keys.ts           # parseKeys — raw stdin → actions, Russian layout included
 │   └── text.ts           # textWidth, truncate, wrap, clip — terminal columns, emoji, ANSI
 ├── tools/                # Output helpers
+│   ├── completion.ts     # `completion`: zsh/bash Tab-completion script for every bin name
 │   ├── formatters.ts     # CLI output formatting
 │   ├── info.ts           # `things info` — package, install source, environment
 │   └── parsers.ts        # AppleScript output parsing
@@ -109,6 +110,7 @@ tests/
 ├── launcher.test.ts      # Info.plist, real compile + codesign, exit codes, signal forwarding
 ├── daemon.test.ts        # plist/env builders, launchctl parsing, log args, daemon report
 ├── errors.test.ts        # Error formatting, process guards, logError
+├── completion.test.ts    # Tab-completion scripts and the --a filter
 ├── formatters.test.ts    # CLI formatters
 ├── info.test.ts          # Install-source detection and info formatting
 ├── parsers.test.ts       # AppleScript output parsers
@@ -159,6 +161,7 @@ bun run cli daemon         # Make sure the background agent runs, then follow it
 bun run cli daemon install # Install the HTTP server as a launchd background agent
 bun run cli daemon logs -f # Follow the daemon logs
 bun run cli watch "X"      # Full-screen live view of project X (read-only, refreshes every 5s)
+bun run cli completion     # Tab-completion script (zsh/bash) — the user appends it to ~/.zshrc
 
 # Testing
 bun run test               # Full: lint + types + unit tests + size-limit

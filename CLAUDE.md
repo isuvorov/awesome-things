@@ -157,7 +157,7 @@ src/
 │   ├── folder.ts         # The project of the current folder: git root → `path:` line → folder name
 │   ├── keys.ts           # Raw stdin → actions (QWERTY + Russian layout)
 │   └── text.ts           # Terminal column widths, truncate, wrap, ANSI-aware clip
-├── tools/                # Output helpers (formatters, parsers, info)
+├── tools/                # Output helpers (formatters, parsers, info, completion)
 └── utils/                # applescript, auth, create-server, mcp-server, openapi, tunnel
 ```
 
@@ -324,6 +324,15 @@ src/
 - No TTY on either end → print one frame and exit; that is the only mode testable from bash
 - **The agent sandbox denies `openpty`** — the interactive mode cannot be run here (not even via
   `script`). Cover it with `runWatch` on fake streams and hand the real run to the user
+
+## Tab Completion Rules (`awesome-things completion`)
+- yargs answers `--get-yargs-completions` (registered hidden as `yargs-completion`); the visible
+  `completion` command prints **our** script (`tools/completion.ts`), because yargs' own registers
+  one name and `things` / `thi` are what gets typed. `BIN_NAMES` must match `bin` in package.json
+- **macOS bash is 3.2: no `mapfile`** — yargs' bash template fails there. Keep the bash script
+  plain word splitting, and verify by running `_awesome_things_completions` in `/bin/bash`
+- `cleanCompletions()` drops the `--a` form yargs gives one-letter aliases
+- Installing it means writing `~/.zshrc` — the user's step; the sandbox cannot write there
 
 ## Config File Rules
 - **`~/.config/awesome-things/config.json` is just another source of env vars.** `applyUserConfig()`

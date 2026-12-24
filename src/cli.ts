@@ -32,6 +32,7 @@ import { appName, appVersion, defaultPort } from './config.js';
 import type { DaemonResult, InstallOptions } from './daemon/ops.js';
 import { errorMessage } from './server/errors.js';
 import { bold, cyan, dim, green, isInteractive, yellow } from './server/logger.js';
+import { cleanCompletions } from './tools/completion.js';
 import { type FormatStyle, type Formatters, getFormatters } from './tools/formatters.js';
 
 const LIST_CHOICES = ['inbox', 'today', 'anytime', 'upcoming', 'someday', 'logbook'] as const;
@@ -224,6 +225,20 @@ yargs(hideBin(process.argv))
     async () => {
       const { collectInfo, formatInfo } = await import('./tools/info.js');
       await run(async () => collectInfo(), formatInfo);
+    },
+  )
+
+  .command(
+    'completion',
+    'Print the Tab-completion script for awesome-things, things and thi — add it with: awesome-things completion >> ~/.zshrc',
+    (y) =>
+      y.option('shell', {
+        choices: ['zsh', 'bash'] as const,
+        describe: 'Shell to write it for (default: the one in $SHELL)',
+      }),
+    async (argv) => {
+      const { completionScript, detectShell } = await import('./tools/completion.js');
+      process.stdout.write(completionScript(argv.shell ?? detectShell()));
     },
   )
 
@@ -613,7 +628,7 @@ yargs(hideBin(process.argv))
           type: 'boolean',
           default: true,
           describe:
-            'Name the terminal tab after what is watched (❗ while todos wait for you) and report them to Rex (--no-title to leave the tab alone)',
+            'Name the terminal tab after what is watched (👑 while todos wait for you) and report them to Rex (--no-title to leave the tab alone)',
         })
         .option('links', {
           type: 'boolean',
@@ -989,6 +1004,17 @@ yargs(hideBin(process.argv))
     () => {},
   )
 
+  // Answers `--get-yargs-completions`, which the script from `completion` calls on every Tab.
+  // Registered under a hidden name: the visible `completion` prints a script for all three bins.
+  .completion('yargs-completion', false, ((
+    _current: string,
+    _argv: unknown,
+    fallback: any,
+    done: any,
+  ) =>
+    fallback((_err: unknown, completions: string[] | undefined) =>
+      done(cleanCompletions(completions ?? [])),
+    )) as any)
   .strict()
   .help()
   .alias('h', 'help')

@@ -132,6 +132,13 @@ thi info                # which build is running, and where it came from
 
 Global flags: `--json` for machine-readable output, `--format pretty|table|plain` (`-f`) for the rendering style.
 
+**Tab completion** — commands, flags and choices for `awesome-things`, `things` and `thi` (zsh or
+bash, picked from `$SHELL`), then open a new tab:
+
+```bash
+awesome-things completion >> ~/.zshrc
+```
+
 <details>
 <summary><strong>All CLI commands</strong></summary>
 

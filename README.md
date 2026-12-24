@@ -215,6 +215,7 @@ get ticked off. It only reads: nothing you press there changes Things3.
 things watch                       # the project of this folder (see below)
 things watch "My Project"          # a project, by name or id (alias: things tui)
 things watch --list today          # any list: inbox | today | anytime | upcoming | someday | logbook
+things watch --tag 👑              # everything waiting for you, across every project
 things watch --area Work           # todos sitting directly in an area
 things watch "My Project" -i 2     # refresh every 2s (-i 0: only when you press r)
 things watch "My Project" --server https://my.domain   # another server
@@ -225,8 +226,8 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 ▸ My Project       3 open · 1 for you · 1 done
 ──────────────────────────────────────────────
 ── waiting for you · 1 ───────────────────────
- ! Sign and push the release                  ← tagged #you: the owner's move
-   git rebase -f -S origin/main && git push   ← its note, always shown
+ ! Pick the logo variant                      ← tagged 👑: the owner's move
+   A — the tray, B — the star; answer in chat ← its note, always shown
  
  ▶ Render the frame without flicker           ← tagged #now: what the agent does
    ⚑ 2026-12-20
@@ -247,8 +248,10 @@ and shows the project bound to it: a project whose notes contain a line `path: ~
 the pane says so and keeps looking, so it can be opened before the agent starts. Agents following
 the `life:agent-plan` skill write that `path:` line themselves.
 
-Two tags turn the plan into a conversation. **`#you`** — the todo waits for you: it goes to a
-*waiting for you* block at the very top, with the first line of its notes, and the header counts it.
+Two tags turn the plan into a conversation. **`👑`** (the crown) — the todo waits for you: it goes
+to a *waiting for you* block at the very top, with the first line of its notes, and the header
+counts it. Filter Things3 by the 👑 tag, or run `things watch --tag 👑`, and you see everything
+every agent waits for, across all projects (`you` still works as the old spelling).
 **`#now`** — the step the agent is on, drawn with `▶`. Both match in any case and disappear from
 the tag line, since the icon already says it; once a todo is done they mean nothing.
 
@@ -265,8 +268,8 @@ Things3, the title opens the project, and every link in a todo's notes gets its 
 line — a PR, a doc, an `obsidian://` note. `--no-links` turns them off for a terminal that prints
 them as junk; a pipe never gets them.
 
-**The tab names itself:** `📋 My Project`, and `❗ My Project · 1 for you` while a `#you` todo waits —
-visible in a tab you are not looking at. In [Rex](https://www.superlogical.com/rex) the same `#you`
+**The tab names itself:** `📋 My Project`, and `👑 My Project · 1 for you` while a 👑 todo waits —
+visible in a tab you are not looking at. In [Rex](https://www.superlogical.com/rex) the same 👑
 todos also go out through its Program Status Protocol, so Rex marks the tab and the session picker
 as *blocked* until they are done. The old title comes back on exit; `--no-title` leaves the tab
 alone. (No terminal has an escape sequence for a tab *icon* — Claude Code's `✳` is a character in

@@ -552,6 +552,7 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 |------|-----|
 | Fetches never overlap — the next one is scheduled when the previous one *ends* | A slow AppleScript call stretches the cycle instead of stacking `osascript` processes |
 | A failed fetch keeps the last list, the error goes to the status line | A server restart or a busy Things3 must not blank the pane |
+| `--tag X` filters any source; alone it reads Anytime, so `--tag 👑` spans every project | The owner's one pane for everything that waits for them, without a list-by-tag op |
 | No arguments → the project of the folder: git root → `path: <root>` in a project's notes (any area) → else named like the folder in *AI Space* (`AGENT_AREA`) | The same `things watch` in every tab finds its own agent's plan; the name may differ from the folder, the path line binds it |
 | A folder without a project shows a notice (not an error) and is looked up on every refresh; a failed fetch forgets the id | The pane can be opened before the agent creates the project, and follows it if it is replaced |
 | A project is resolved by name once, then fetched by the id that came back | No second lookup per refresh, and renaming the project does not break the view |
@@ -561,8 +562,8 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 | Links are OSC 8 (`hyperlink()` in `text.ts`): todo → `things:///show?id=`, title → project / area (`show?query=`) / list, notes → `findUrls()` | Cmd+click needs no mouse mode, so text selection keeps working; `show` needs no URL-scheme token |
 | `clip()` skips OSC as well as CSI and closes a link it cut | An unclosed OSC 8 turns every following row into the same link |
 | `findUrls()` lives in `server/markdown.ts`, next to the renderer | The web page and the terminal agree on what a link in the notes is, and on the unsafe schemes |
-| Tab title via OSC 0, saved with `CSI 22;0t` and restored with an empty title + `CSI 23;0t` | The tab says what is watched and `❗ … · N for you`; a terminal without a title stack falls back to its default instead of keeping ours |
-| `#you` todos → Rex Program Status Protocol, OSC 7501 `state=blocked:kind=question`, base64 `title`/`msg` within 192/2048 bytes; none → `state=clear` | Rex marks an unfocused tab and the session picker; other terminals ignore unknown OSCs, as the protocol expects |
+| Tab title via OSC 0, saved with `CSI 22;0t` and restored with an empty title + `CSI 23;0t` | The tab says what is watched and `👑 … · N for you`; a terminal without a title stack falls back to its default instead of keeping ours |
+| 👑 todos → Rex Program Status Protocol, OSC 7501 `state=blocked:kind=question`, base64 `title`/`msg` within 192/2048 bytes; none → `state=clear` | Rex marks an unfocused tab and the session picker; other terminals ignore unknown OSCs, as the protocol expects |
 | Title and status are written only when they change | Claude Code's once-a-second title rewrite restarts terminal animations — we do not repeat that |
 | Widths come from `text.ts`, not `Bun.stringWidth` | The published bin runs on Node; names hold Cyrillic, emoji and CJK |
 | `clip()` cuts coloured lines and ends a cut with `\x1b[0m` | A colour opened before the cut never bleeds into the next row |
@@ -573,9 +574,10 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 | Tokens: `--token`, else plist → config file → `AWESOME_THINGS_TOKEN`, a 401 tries the next | The shell's token can differ from the daemon's (it once did: `Unauthorized`); only the server knows which is current. They go only to localhost, never to a typed `--server` |
 | A local server that is down is an error in the view, retried every interval | Starting the server is the user's step (`things daemon`), never `watch`'s |
 
-Signal tags (`NOW_TAG`, `YOU_TAG` in `view.ts`): an open todo tagged `you` waits for the owner and
-goes to a *waiting for you* block on top with its first note line, counted in the header; `now` is
-the agent's current step (`▶`, bold). `you` wins when both are set; done todos ignore them; neither
+Signal tags (`NOW_TAG`, `YOU_TAG` in `view.ts`): an open todo tagged `👑` (or the older `you`)
+waits for the owner and goes to a *waiting for you* block on top with its first note line, counted
+in the header; `now` is the agent's current step (`▶`, bold). Tags compare case-insensitively and
+ignore U+FE0F. The crown wins when both are set; done todos ignore them; neither
 is printed in the tag line. This is the contract the `life:agent-plan` skill writes against.
 
 Marks: a todo added, completed/cancelled, reopened or edited since the previous fetch gets a

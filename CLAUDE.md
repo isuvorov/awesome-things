@@ -288,12 +288,15 @@ src/
 - The agent sandbox cannot read the plist or `~/.config` — `daemon status` there shows the
   default port 32123 even when the daemon serves elsewhere. Find the real port with
   `lsof -nP -a -p <pid> -iTCP` on the server pid from `ps`
-- **`#you` and `#now` are a contract** with agents that keep their plan in Things3 (skill
-  `life:agent-plan`, area *AI Space*): `you` = waits for the owner → top block with its note,
+- **`👑` and `#now` are a contract** with agents that keep their plan in Things3 (skill
+  `life:agent-plan`, `save-things`, studio rules §10 in `axxxdev/index`, area *AI Space*):
+  `👑` = waits for the owner → top block with its note (`you` is accepted as the old spelling),
   `now` = the agent's current step → `▶`. Renaming either breaks every agent prompt using them
 - **Keep your own plan there too**: this repo's agent works in project `awesome-things` (area
   *AI Space*, notes hold `path: ~/projects/isuvorov-awesome-things`) — `#now` on the current
-  step, `#you` only on what really waits for the user
+  step, `👑` only on what really waits for the user
+- **This repo's agent owns the task-keeping process**: `watch`, the skill `life:agent-plan`
+  (lifemanagers/skills) and §10 of the studio rules change together, by this agent, in one go
 - **`watch` with no arguments = the project of the folder** (`folder.ts`): git root, then a
   `path: <root>` line in any project's notes, then a project named like the folder in *AI Space*.
   The `path:` line is the contract with `life:agent-plan` — change it in both places or neither
@@ -305,8 +308,8 @@ src/
 - Every line is cut with `clip()` to the pane width; autowrap is off while the view runs.
   `clip()` knows OSC 8 hyperlinks: they cost no columns and a cut closes an open one — an unclosed
   link makes every following row clickable. A pipe never gets links (`state.links` stays false)
-- **The tab is part of the view**: `terminal.ts` names it (`📋 <title>`, `❗ <title> · N for you`)
-  and reports `#you` to Rex as OSC 7501 `blocked`. Write only on change, restore on every way
+- **The tab is part of the view**: `terminal.ts` names it (`📋 <title>`, `👑 <title> · N for you`)
+  and reports 👑 todos to Rex as OSC 7501 `blocked`. Write only on change, restore on every way
   out, never into a pipe. There is no escape sequence for a tab icon — do not promise one
 - The user's terminal is **Rex** (Superlogical, libghostty, `TERM_PROGRAM=rex`). Its docs:
   superlogical.com/rex/docs — program status, `rex` CLI, Lua. The app bundle and `rex` binary are

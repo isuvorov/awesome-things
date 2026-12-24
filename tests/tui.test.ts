@@ -876,7 +876,7 @@ describe('tab title', () => {
         todo('1', 'A', { tags: 'you' }),
         todo('2', 'B', { tags: 'you' }),
       ]),
-    ).toBe('\u2757 awesome-things \u00B7 2 for you');
+    ).toBe('\u{1F451} awesome-things \u00B7 2 for you');
     expect(tabTitle('X', undefined)).toBe('\uD83D\uDCCB X');
   });
 
@@ -936,7 +936,7 @@ describe('runWatch and the tab', () => {
     term.clear();
     term.press('r');
     await tick();
-    expect(term.output()).toContain(titleSequence('\u2757 Agent \u00B7 1 for you'));
+    expect(term.output()).toContain(titleSequence('\u{1F451} Agent \u00B7 1 for you'));
     expect(term.output()).toContain('state=blocked:kind=question');
 
     term.clear();
@@ -1111,5 +1111,60 @@ describe('folder source', () => {
     );
     expect(stripAnsi(lines.join(' '))).toContain('No project for /x/app');
     expect(stripAnsi(lines.join(' '))).not.toContain('no todos');
+  });
+});
+
+// ── the crown ───────────────────────────────────────────────────
+
+describe('the crown tag', () => {
+  test('👑 waits for the owner, with or without a variation selector; you still counts', () => {
+    const lines = bodyLines(
+      state({
+        todos: [
+          todo('1', 'Crowned', { tags: '\u{1F451}' }),
+          todo('2', 'Old style', { tags: 'you' }),
+          todo('3', 'Selector', { tags: '\u{1F451}\uFE0F, git' }),
+          todo('4', 'Plain'),
+        ],
+      }),
+      44,
+      NOW,
+    ).map(stripAnsi);
+    expect(lines[0]).toStartWith('\u2500\u2500 waiting for you \u00B7 3 ');
+    expect(lines).toContain(' ! Crowned');
+    expect(lines).toContain(' ! Old style');
+    expect(lines).toContain('   #git');
+    expect(lines.join('\n')).not.toContain('#\u{1F451}');
+  });
+
+  test('--tag alone looks through Anytime and keeps only that tag', async () => {
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(url.replace('http://h:1', ''));
+      return Response.json({
+        list: 'Anytime',
+        todos: [
+          todo('1', 'Pick a logo', { tags: '\u{1F451}', project: 'brand' }),
+          todo('2', 'Write code', { tags: 'now', project: 'app' }),
+        ],
+      });
+    }) as unknown as typeof fetch;
+    const source = createSource({ tag: '\u{1F451}', server: 'http://h:1', fetchImpl });
+    expect(source.title).toBe('#\u{1F451}');
+    expect(source.kind).toBe('list');
+    expect((await source.fetch()).map((t) => t.id)).toEqual(['1']);
+    expect(urls).toEqual(['/api/todos?list=anytime']);
+  });
+
+  test('--tag narrows any other source too', async () => {
+    const fetchImpl = (async () =>
+      Response.json({
+        project: 'app',
+        id: 'P1',
+        todos: [todo('1', 'A', { tags: 'Bug' }), todo('2', 'B')],
+      })) as unknown as typeof fetch;
+    const source = createSource({ project: 'app', tag: 'bug', server: 'http://h:1', fetchImpl });
+    expect(source.title).toBe('app #bug');
+    expect((await source.fetch()).map((t) => t.id)).toEqual(['1']);
   });
 });

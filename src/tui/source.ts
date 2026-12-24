@@ -12,6 +12,7 @@ import type {
 } from '../types.js';
 import { findFolderProject, missingProjectNotice } from './folder.js';
 import type { SourceKind } from './view.js';
+import { hasTag } from './view.js';
 
 export type WatchList = 'inbox' | 'today' | 'anytime' | 'upcoming' | 'someday' | 'logbook';
 
@@ -32,6 +33,11 @@ export interface SourceOptions {
   list?: WatchList;
   /** A folder (the repo root): watch the project bound to it, see `folder.ts`. */
   folder?: string;
+  /**
+   * Only todos with this tag. Alone it looks through Anytime — every active todo of every
+   * project — so `--tag 👑` is everything that waits for the owner, across all agents.
+   */
+  tag?: string;
   /** Base URL of a running awesome-things server; unset → call Things3 / Things Cloud directly. */
   server?: string;
   /** Bearer tokens to try in order; a 401 moves on to the next one. */
@@ -219,6 +225,26 @@ function folderSource(reader: Reader, folder: string): WatchSource {
  * does not break the view, and no refresh pays for a second lookup.
  */
 export function createSource(options: SourceOptions): WatchSource {
+  if (options.tag === undefined) return baseSource(options);
+  const tag = nonBlank(options.tag, 'Tag');
+  const alone =
+    options.project === undefined &&
+    options.area === undefined &&
+    options.list === undefined &&
+    options.folder === undefined;
+  const base = baseSource(alone ? { ...options, list: 'anytime' } : options);
+  return {
+    get title() {
+      return alone ? `#${tag}` : `${base.title} #${tag}`;
+    },
+    kind: alone ? 'list' : base.kind,
+    fetch: async () => (await base.fetch()).filter((todo) => hasTag(todo, tag)),
+    thingsUrl: () => base.thingsUrl?.(),
+    notice: () => base.notice?.(),
+  };
+}
+
+function baseSource(options: SourceOptions): WatchSource {
   const picked = [options.project, options.area, options.list, options.folder].filter(
     (v) => v !== undefined,
   );

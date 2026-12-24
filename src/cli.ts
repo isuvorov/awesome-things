@@ -587,6 +587,12 @@ yargs(hideBin(process.argv))
         })
         .option('area', { type: 'string', alias: 'a', describe: 'Watch the todos of an area' })
         .option('list', { choices: LIST_CHOICES, alias: 'l', describe: 'Watch a list' })
+        .option('tag', {
+          type: 'string',
+          alias: 't',
+          describe:
+            'Only todos with this tag. Alone: across every project (Anytime) — --tag 👑 is everything waiting for you',
+        })
         .option('interval', {
           type: 'number',
           alias: 'i',
@@ -656,13 +662,17 @@ yargs(hideBin(process.argv))
           file: local ? readUserConfig() : undefined,
         });
         const nothingPicked =
-          argv.project === undefined && argv.area === undefined && argv.list === undefined;
+          argv.project === undefined &&
+          argv.area === undefined &&
+          argv.list === undefined &&
+          argv.tag === undefined;
         const { gitRoot } = await import('./tui/folder.js');
         const source = createSource({
           project: argv.project,
           area: argv.area,
           list: argv.list,
           folder: nothingPicked ? gitRoot(process.cwd()) : undefined,
+          tag: argv.tag,
           ...endpoint,
         });
         await runWatch(source, {

@@ -60,26 +60,33 @@ export interface Frame {
 }
 
 /**
- * Tags an agent uses to talk to the owner through its plan. `now` is the step it works on,
- * `you` is a todo that waits for the owner — those go to the very top of the view, because
- * "what do you need from me right now" is the question the pane exists to answer.
+ * Tags an agent uses to talk to the owner through its plan. `now` is the step it works on;
+ * the crown `👑` marks a todo that waits for the owner — those go to the very top of the view,
+ * because "what do you need from me right now" is the question the pane exists to answer.
+ * Filtering Things3 by 👑 shows the owner everything waiting for them across every agent.
+ * `you` is the older spelling of the crown and still counts.
  */
 export const NOW_TAG = 'now';
-export const YOU_TAG = 'you';
-const SIGNAL_TAGS = new Set([NOW_TAG, YOU_TAG]);
+export const YOU_TAG = '\u{1F451}';
+const YOU_TAGS = new Set([YOU_TAG, 'you']);
+const SIGNAL_TAGS = new Set([NOW_TAG, ...YOU_TAGS]);
 
-function tagList(tags: string): string[] {
+export function tagList(tags: string): string[] {
   return tags
     .split(',')
     .map((tag) => tag.trim())
     .filter(Boolean);
 }
 
-const hasTag = (todo: TodoItem, tag: string) =>
-  tagList(todo.tags).some((t) => t.toLowerCase() === tag);
+/** Case-insensitive, and blind to a trailing emoji variation selector. */
+const tagKey = (tag: string) => tag.toLowerCase().replace(/\uFE0F/g, '');
+
+export const hasTag = (todo: TodoItem, tag: string) =>
+  tagList(todo.tags).some((t) => tagKey(t) === tagKey(tag));
 
 /** Open and waiting for the owner. Wins over `now` when a todo carries both. */
-export const isForYou = (todo: TodoItem) => isOpen(todo) && hasTag(todo, YOU_TAG);
+export const isForYou = (todo: TodoItem) =>
+  isOpen(todo) && tagList(todo.tags).some((t) => YOU_TAGS.has(tagKey(t)));
 
 /** Open and being worked on right now. */
 export const isNow = (todo: TodoItem) => isOpen(todo) && !isForYou(todo) && hasTag(todo, NOW_TAG);
@@ -135,7 +142,7 @@ export function ago(ms: number): string {
 /** `#a #b` — without `now` / `you`, which the icon and the section already say. */
 function hashTags(tags: string): string {
   return tagList(tags)
-    .filter((tag) => !SIGNAL_TAGS.has(tag.toLowerCase()))
+    .filter((tag) => !SIGNAL_TAGS.has(tagKey(tag)))
     .map((tag) => `#${tag}`)
     .join(' ');
 }

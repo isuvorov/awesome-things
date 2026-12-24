@@ -1,10 +1,10 @@
 import type { TodoItem } from '../types.js';
-import { isForYou } from './view.js';
+import { isForYou, YOU_TAG } from './view.js';
 
 /**
  * What `watch` tells the terminal about itself, beyond the screen: the tab title, and — for
  * terminals that speak it — whether something waits for the owner. A tab you are not looking
- * at still says "awesome-things · 1 for you".
+ * at still says "👑 awesome-things · 1 for you".
  *
  * There is no escape sequence for a tab *icon* in any terminal: Claude Code's ✳ / ◐ are
  * characters in the title, and Rex draws its own symbols from the program status below.
@@ -23,10 +23,10 @@ const STATUS_MSG_BYTES = 2048;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters
 const CONTROL = /[\x00-\x1f\x7f]/g;
 
-/** `📋 awesome-things`, or `❗ awesome-things · 2 for you` while todos wait for the owner. */
+/** `📋 awesome-things`, or `👑 awesome-things · 2 for you` while todos wait for the owner. */
 export function tabTitle(title: string, todos: TodoItem[] | undefined): string {
   const waiting = todos?.filter(isForYou).length ?? 0;
-  return waiting > 0 ? `\u2757 ${title} \u00B7 ${waiting} for you` : `\uD83D\uDCCB ${title}`;
+  return waiting > 0 ? `${YOU_TAG} ${title} \u00B7 ${waiting} for you` : `\uD83D\uDCCB ${title}`;
 }
 
 /** OSC 0 — tab and window title at once. A control character would end it early. */
@@ -49,7 +49,7 @@ export function base64Utf8(text: string, maxBytes: number): string {
 
 /**
  * Rex Program Status Protocol, OSC 7501 (superlogical.com/rex/docs/build/program-status).
- * Todos tagged `you` make the pane `blocked` with `kind=question` — Rex marks the tab and the
+ * Todos tagged 👑 make the pane `blocked` with `kind=question` — Rex marks the tab and the
  * session picker until they are done. Nothing waiting → `clear`. Terminals that do not know
  * OSC 7501 ignore it, which the protocol relies on.
  */

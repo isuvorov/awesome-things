@@ -22,6 +22,15 @@ describe('completion script', () => {
     expect(script).not.toContain('mapfile');
   });
 
+  test('--fpath: a completion file — #compdef first, no compdef or compinit call', () => {
+    const file = completionScript('zsh', { fpath: true });
+    expect(file.split('\n')[0]).toBe('#compdef awesome-things things thi');
+    expect(file).not.toContain('compdef _');
+    expect(file).not.toContain('compinit');
+    expect(file).toContain("_describe 'values' reply");
+    expect(() => completionScript('bash', { fpath: true })).toThrow('zsh');
+  });
+
   test('the bin names match package.json', async () => {
     const pkg = await Bun.file(new URL('../package.json', import.meta.url)).json();
     expect(Object.keys(pkg.bin).sort()).toEqual([...BIN_NAMES].sort());

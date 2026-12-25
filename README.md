@@ -136,8 +136,12 @@ Global flags: `--json` for machine-readable output, `--format pretty|table|plain
 bash, picked from `$SHELL`), then open a new tab:
 
 ```bash
-awesome-things completion >> ~/.zshrc
+awesome-things completion >> ~/.zshrc                       # sourced, after compinit
+awesome-things completion --fpath > ~/.zfunc/_awesome-things # a file in a $fpath directory
 ```
+
+With oh-my-zsh (or any setup that fills `fpath` and runs `compinit` later) use `--fpath`: the file is
+picked up by that `compinit`, nothing runs at shell start and nothing runs `compinit` twice.
 
 <details>
 <summary><strong>All CLI commands</strong></summary>

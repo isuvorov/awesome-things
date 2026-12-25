@@ -232,13 +232,21 @@ yargs(hideBin(process.argv))
     'completion',
     'Print the Tab-completion script for awesome-things, things and thi — add it with: awesome-things completion >> ~/.zshrc',
     (y) =>
-      y.option('shell', {
-        choices: ['zsh', 'bash'] as const,
-        describe: 'Shell to write it for (default: the one in $SHELL)',
-      }),
+      y
+        .option('shell', {
+          choices: ['zsh', 'bash'] as const,
+          describe: 'Shell to write it for (default: the one in $SHELL)',
+        })
+        .option('fpath', {
+          type: 'boolean',
+          default: false,
+          describe:
+            'zsh: print it as a file for a $fpath directory, for setups where oh-my-zsh runs compinit later — awesome-things completion --fpath > <dir>/_awesome-things',
+        }),
     async (argv) => {
       const { completionScript, detectShell } = await import('./tools/completion.js');
-      process.stdout.write(completionScript(argv.shell ?? detectShell()));
+      const shell = argv.fpath ? 'zsh' : (argv.shell ?? detectShell());
+      process.stdout.write(completionScript(shell, { fpath: argv.fpath }));
     },
   )
 

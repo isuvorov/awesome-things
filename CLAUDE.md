@@ -337,6 +337,10 @@ src/
 - **macOS bash is 3.2: no `mapfile`** — yargs' bash template fails there. Keep the bash script
   plain word splitting, and verify by running `_awesome_things_completions` in `/bin/bash`
 - `cleanCompletions()` drops the `--a` form yargs gives one-letter aliases
+- **`--fpath`** prints a pure completion file (`#compdef` + function body) for a `$fpath` dir. That
+  is the way for oh-my-zsh setups (the user's: `~/bash/bash/zfunc`, filled before oh-my-zsh runs
+  `compinit`) — the sourced script would call `compinit` a second time. Verify with
+  `zsh -f -c 'fpath=(dir $fpath); compinit -D -u; print $_comps[things]'`
 - Installing it means writing `~/.zshrc` — the user's step; the sandbox cannot write there
 
 ## Config File Rules

@@ -47,7 +47,33 @@ complete -o bashdefault -o default -F _awesome_things_completions ${BIN_NAMES.jo
 ###-end-awesome-things-completions-###
 `;
 
-export function completionScript(shell: CompletionShell): string {
+/**
+ * The same zsh completion as a file for a \`$fpath\` directory: \`#compdef\` on the first line and
+ * the body of the completion function, nothing else. For setups that fill \`fpath\` and let
+ * oh-my-zsh run \`compinit\` later — sourcing the script there would run \`compinit\` a second time.
+ */
+const ZSH_FPATH = `#compdef ${BIN_NAMES.join(' ')}
+# awesome-things, things, thi — Tab completion as a $fpath file.
+# Install: awesome-things completion --fpath > <a directory in $fpath>/_awesome-things
+local reply
+local si=$IFS
+IFS=$'\\n' reply=($(COMP_CWORD="$((CURRENT-1))" COMP_LINE="$BUFFER" COMP_POINT="$CURSOR" awesome-things --get-yargs-completions "\${words[@]}"))
+IFS=$si
+if [[ \${#reply} -gt 0 ]]; then
+  _describe 'values' reply
+else
+  _default
+fi
+`;
+
+export function completionScript(
+  shell: CompletionShell,
+  options: { fpath?: boolean } = {},
+): string {
+  if (options.fpath) {
+    if (shell !== 'zsh') throw new Error('--fpath is a zsh thing: bash has no $fpath');
+    return ZSH_FPATH;
+  }
   return shell === 'zsh' ? ZSH : BASH;
 }
 

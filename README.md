@@ -289,6 +289,14 @@ as *blocked* until they are done. The old title comes back on exit; `--no-title`
 alone. (No terminal has an escape sequence for a tab *icon* — Claude Code's `✳` is a character in
 the title too.)
 
+**One key in Rex.** `awesome-things rex` prints an `init.lua` block: **Cmd+Alt+W** (or *Things plan
+of this folder* in the command palette) splits the current pane and runs `awesome-things watch` on the
+right, in the folder of the program running there — next to an agent, that agent's plan:
+
+```bash
+mkdir -p ~/.config/rex && awesome-things rex >> ~/.config/rex/init.lua && rex config reload
+```
+
 Keys work on a Russian layout too (`к` refreshes, `й` quits). A todo that was just added, completed or
 edited gets a coloured bar on the left for 30 seconds; overdue deadlines are red, today's
 yellow. Fetches never overlap, and a failed one keeps the last list on screen with the error in the

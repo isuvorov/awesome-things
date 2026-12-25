@@ -242,6 +242,16 @@ yargs(hideBin(process.argv))
     },
   )
 
+  .command(
+    'rex',
+    "Print a Rex init.lua block: Cmd+Alt+W opens watch for the current pane's folder on the right — add it with: awesome-things rex >> ~/.config/rex/init.lua",
+    () => {},
+    async () => {
+      const { REX_SNIPPET } = await import('./tools/rex.js');
+      process.stdout.write(REX_SNIPPET);
+    },
+  )
+
   // ── MCP server ──────────────────────────────────────────────────
 
   .command(

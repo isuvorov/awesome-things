@@ -91,6 +91,7 @@ src/
 │   └── text.ts           # textWidth, truncate, wrap, clip — terminal columns, emoji, ANSI
 ├── tools/                # Output helpers
 │   ├── completion.ts     # `completion`: zsh/bash Tab-completion script for every bin name
+│   ├── rex.ts            # `rex`: Rex init.lua block — Cmd+Alt+W splits with watch in the pane's folder
 │   ├── formatters.ts     # CLI output formatting
 │   ├── info.ts           # `things info` — package, install source, environment
 │   └── parsers.ts        # AppleScript output parsing
@@ -111,6 +112,7 @@ tests/
 ├── daemon.test.ts        # plist/env builders, launchctl parsing, log args, daemon report
 ├── errors.test.ts        # Error formatting, process guards, logError
 ├── completion.test.ts    # Tab-completion scripts and the --a filter
+├── rex.test.ts           # The Rex snippet run in LuaJIT against a fake `rex` (skipped without luajit)
 ├── formatters.test.ts    # CLI formatters
 ├── info.test.ts          # Install-source detection and info formatting
 ├── parsers.test.ts       # AppleScript output parsers
@@ -162,6 +164,7 @@ bun run cli daemon install # Install the HTTP server as a launchd background age
 bun run cli daemon logs -f # Follow the daemon logs
 bun run cli watch "X"      # Full-screen live view of project X (read-only, refreshes every 5s)
 bun run cli completion     # Tab-completion script (zsh/bash) — the user appends it to ~/.zshrc
+bun run cli rex            # Rex init.lua block: Cmd+Alt+W opens watch beside the current pane
 
 # Testing
 bun run test               # Full: lint + types + unit tests + size-limit

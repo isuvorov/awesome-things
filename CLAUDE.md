@@ -315,8 +315,13 @@ src/
   and reports 👑 todos to Rex as OSC 7501 `blocked`. Write only on change, restore on every way
   out, never into a pipe. There is no escape sequence for a tab icon — do not promise one
 - The user's terminal is **Rex** (Superlogical, libghostty, `TERM_PROGRAM=rex`). Its docs:
-  superlogical.com/rex/docs — program status, `rex` CLI, Lua. The app bundle and `rex` binary are
-  unreadable from the sandbox; the docs are the source
+  superlogical.com/rex/docs — program status, `rex` CLI, Lua; exact Lua types: github.com/donofriov/rex-luals.
+  The app bundle and `rex` binary are unreadable from the sandbox, and **opening a pane for the user
+  is not ours to do** — it would run a process outside the box through the Rex server
+- **`awesome-things rex`** (`tools/rex.ts`) prints the init.lua block: action `awesome_things_watch`
+  + Cmd+Alt+W → `rex.session.new_split` with `awesome-things watch`. The `cwd` option is mandatory —
+  without it Rex starts the terminal in `~`; it comes from `rex.exec.session({"pwd"}, {block})`, the
+  folder of the program in the pane. `tests/rex.test.ts` runs it in LuaJIT against a fake `rex`
 - Links in notes come from `findUrls()` in `server/markdown.ts` — one definition of "a link" and
   of the unsafe schemes for the web page and the terminal. Never a second regex in `tui/`
 - The terminal must be restored on every way out: `q`, Ctrl+C (raw mode: `\x03` byte), SIGTERM,

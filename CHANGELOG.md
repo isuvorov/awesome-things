@@ -1,3 +1,12 @@
+# [1.16.0](https://github.com/isuvorov/awesome-things/compare/v1.15.0...v1.16.0) (2026-12-25)
+
+
+### Features
+
+* **cli:** add Tab completion for awesome-things, things and thi in zsh and bash, including the bash 3.2 macOS ships ([69e8e2e](https://github.com/isuvorov/awesome-things/commit/69e8e2e90f96d112000f87928b10fdc41b335f87))
+* **cli:** print a Rex init.lua block whose Cmd+Alt+W opens watch beside the current pane, in its folder ([fcf0ae6](https://github.com/isuvorov/awesome-things/commit/fcf0ae602765fd20756a2882071c494c564dceab))
+* **cli:** print zsh completion as an fpath file with completion --fpath, for oh-my-zsh setups that run compinit later ([98c2132](https://github.com/isuvorov/awesome-things/commit/98c2132b876144b278050e33b01f04d31b9e56b2))
+
 # [1.15.0](https://github.com/isuvorov/awesome-things/compare/v1.14.0...v1.15.0) (2026-12-24)
 
 

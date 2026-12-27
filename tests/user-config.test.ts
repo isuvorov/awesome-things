@@ -88,6 +88,7 @@ describe('toEnvironment', () => {
       ngrok: { authtoken: 'n' },
       backend: 'cloud',
       cloud: { email: 'me@example.com', password: 'pw' },
+      mcp: { url: 'https://h.dev/mcp', token: 'm' },
     });
     expect(env).toEqual([
       { names: ['AWESOME_THINGS_PORT'], value: '32121' },
@@ -96,6 +97,8 @@ describe('toEnvironment', () => {
       { names: ['AWESOME_THINGS_BACKEND'], value: 'cloud' },
       { names: ['AWESOME_THINGS_CLOUD_EMAIL'], value: 'me@example.com' },
       { names: ['AWESOME_THINGS_CLOUD_PASSWORD'], value: 'pw' },
+      { names: ['AWESOME_THINGS_MCP_URL'], value: 'https://h.dev/mcp' },
+      { names: ['AWESOME_THINGS_MCP_TOKEN'], value: 'm' },
       { names: ['AWESOME_THINGS_FRP_SERVER_ADDR', 'FRP_SERVER_ADDR'], value: 'balancer' },
       { names: ['NGROK_AUTHTOKEN'], value: 'n' },
     ]);

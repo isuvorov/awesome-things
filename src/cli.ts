@@ -656,12 +656,12 @@ yargs(hideBin(process.argv))
         })
         .option('server', {
           type: 'string',
-          describe: `Server to read from (default: the local one, http://localhost:${defaultPort})`,
+          describe: `Server to read from (default: the one in AWESOME_THINGS_MCP_URL, else the local http://localhost:${defaultPort}; --server with no value: the local one)`,
         })
         .option('token', {
           type: 'string',
           describe:
-            "Bearer token (default: the daemon's plist, the config file, then AWESOME_THINGS_TOKEN)",
+            "Bearer token (default: AWESOME_THINGS_MCP_TOKEN for that server; for the local one the daemon's plist, the config file, then AWESOME_THINGS_TOKEN)",
         })
         .option('direct', {
           type: 'boolean',
@@ -678,7 +678,8 @@ yargs(hideBin(process.argv))
         const { createSource, resolveEndpoint } = await import('./tui/source.js');
         const { runWatch } = await import('./tui/app.js');
         // Only the local default needs the installed agent's port and token.
-        const local = !argv.direct && !argv.server;
+        const mcpUrl = process.env.AWESOME_THINGS_MCP_URL;
+        const local = !argv.direct && !argv.server && (argv.server !== undefined || !mcpUrl);
         const installed = local
           ? await import('./daemon/ops.js')
               .then((ops) => ops.installedServer())
@@ -690,6 +691,7 @@ yargs(hideBin(process.argv))
           server: argv.server,
           token: argv.token,
           envToken: process.env.AWESOME_THINGS_TOKEN,
+          mcp: { url: mcpUrl, token: process.env.AWESOME_THINGS_MCP_TOKEN },
           defaultPort,
           installed,
           file: local ? readUserConfig() : undefined,

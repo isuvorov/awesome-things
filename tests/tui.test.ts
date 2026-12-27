@@ -17,6 +17,8 @@ import {
   createSource,
   httpReader,
   LOCAL_DOWN_HINT,
+  parseMcpUrl,
+  REMOTE_DOWN_HINT,
   resolveEndpoint,
   type WatchSource,
 } from '../src/tui/source.js';
@@ -547,6 +549,50 @@ describe('resolveEndpoint', () => {
       resolveEndpoint({ ...far, installed: { token: 'plist' }, file: { token: 'f' } }),
     ).toEqual({ server: 'https://far.away', tokens: [] });
     expect(resolveEndpoint({ ...far, envToken: 'env' }).tokens).toEqual(['env']);
+  });
+
+  test('AWESOME_THINGS_MCP_URL beats the local server and gets its own token only', () => {
+    const input = {
+      ...base,
+      mcp: { url: 'https://far.away/mcp', token: 'mcp' },
+      installed: { port: 4000, token: 'plist' },
+      file: { token: 'file' },
+      envToken: 'env',
+    };
+    expect(resolveEndpoint(input)).toEqual({
+      server: 'https://far.away',
+      tokens: ['mcp'],
+      downHint: REMOTE_DOWN_HINT,
+    });
+    expect(resolveEndpoint({ ...input, token: 'flag' }).tokens).toEqual(['flag']);
+    expect(resolveEndpoint({ ...input, mcp: { url: 'https://far.away/mcp' } }).tokens).toEqual([]);
+  });
+
+  test('flags beat AWESOME_THINGS_MCP_URL: a typed server, the bare --server, --direct', () => {
+    const input = { ...base, mcp: { url: 'https://far.away/mcp', token: 'mcp' }, envToken: 'env' };
+    expect(resolveEndpoint({ ...input, server: 'https://typed' })).toEqual({
+      server: 'https://typed',
+      tokens: ['env'],
+    });
+    expect(resolveEndpoint({ ...input, server: '' })).toEqual({
+      server: 'http://localhost:32123',
+      tokens: ['env'],
+      downHint: LOCAL_DOWN_HINT,
+    });
+    expect(resolveEndpoint({ ...input, direct: true })).toEqual({});
+  });
+
+  test('an MCP URL gives the server and, in its path form, the token', () => {
+    expect(parseMcpUrl('https://h.dev/mcp')).toEqual({ server: 'https://h.dev' });
+    expect(parseMcpUrl(' https://h.dev:8443/things/mcp/ ')).toEqual({
+      server: 'https://h.dev:8443/things',
+    });
+    expect(parseMcpUrl('https://h.dev/mcp/auth/s3cret')).toEqual({
+      server: 'https://h.dev',
+      token: 's3cret',
+    });
+    expect(parseMcpUrl('https://h.dev')).toEqual({ server: 'https://h.dev' });
+    expect(() => parseMcpUrl('h.dev/mcp/auth/s3cret')).toThrow(/^(?!.*s3cret).*not a URL/);
   });
 
   test('--direct skips the server, and cannot be combined with --server', () => {

@@ -137,6 +137,8 @@ export interface EndpointInput {
   envToken?: string;
   /** Port this process would serve on: env, then config file, then 32123. */
   defaultPort: number;
+  /** `AWESOME_THINGS_MCP_URL` / `_MCP_TOKEN`: the remote server the agents already write to. */
+  mcp?: { url?: string; token?: string };
   /** Pinned into the installed launchd agent's plist. */
   installed?: PortAndToken;
   /** The config file's own values — what the daemon reads, since launchd gives it no shell env. */
@@ -157,8 +159,29 @@ const unique = (values: Array<string | undefined>) => [
 /** The hint for a local server that is down — it is the user's to start, never `watch`'s. */
 export const LOCAL_DOWN_HINT = 'start it with `things daemon`, or watch with --direct';
 
+export const REMOTE_DOWN_HINT = 'set by AWESOME_THINGS_MCP_URL; --server alone reads the local one';
+
+/** `https://host/mcp` (or `/mcp/auth/<token>`) → the server it belongs to, and its token. */
+export function parseMcpUrl(value: string): { server: string; token?: string } {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    // Never echo the value: the path form carries the token.
+    throw new Error('AWESOME_THINGS_MCP_URL is not a URL — expected https://host/mcp');
+  }
+  const match = url.pathname.match(/^(.*?)\/mcp(?:\/auth\/([^/]+))?\/?$/);
+  const path = (match ? match[1]! : url.pathname).replace(/\/+$/, '');
+  const token = match?.[2] ? decodeURIComponent(match[2]) : undefined;
+  return { server: url.origin + path, ...(token ? { token } : {}) };
+}
+
 /**
- * Where `watch` reads from. The local server is the default: it already holds Automation
+ * Where `watch` reads from: `--direct`, `--server`, then `AWESOME_THINGS_MCP_URL` — a remote
+ * server on Things Cloud costs this Mac nothing, while every local read is an `osascript`. It
+ * gets its own token only, and when it is down the view says so instead of quietly going local.
+ *
+ * Without it (or with a bare `--server`) it is the local server: it already holds Automation
  * access to Things3, while a terminal usually does not (-1743, "Not authorized to send Apple
  * events"). The installed agent's port and token make that zero-config — but its token is only
  * ever sent to localhost, never to a `--server` URL someone typed.
@@ -170,6 +193,14 @@ export function resolveEndpoint(input: EndpointInput): Endpoint {
   if (input.direct) return {};
   if (input.server)
     return { server: input.server, tokens: unique([input.token || input.envToken]) };
+  if (input.server === undefined && input.mcp?.url) {
+    const remote = parseMcpUrl(input.mcp.url);
+    return {
+      server: remote.server,
+      tokens: unique([input.token || input.mcp.token || remote.token]),
+      downHint: REMOTE_DOWN_HINT,
+    };
+  }
   // The local server is the daemon: its port and token come from where the daemon reads them.
   const port = input.installed?.port ?? input.file?.port ?? input.defaultPort;
   const tokens = input.token

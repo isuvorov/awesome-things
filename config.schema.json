@@ -72,6 +72,26 @@
         "^(_|\\/\\/)": {}
       }
     },
+    "mcp": {
+      "description": "Remote server `things watch` reads from instead of the local one",
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "MCP URL of a remote awesome-things server (AWESOME_THINGS_MCP_URL)",
+          "type": "string",
+          "minLength": 1
+        },
+        "token": {
+          "description": "Bearer token of that server (AWESOME_THINGS_MCP_TOKEN)",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(_|\\/\\/)": {}
+      }
+    },
     "signIdentity": {
       "description": "Certificate for the daemon launcher: SHA-1 or part of its name, \"-\" for ad-hoc. Default: Developer ID, then Apple Development (AWESOME_THINGS_SIGN_IDENTITY)",
       "type": "string",

@@ -230,6 +230,7 @@ things watch --tag 👑              # everything waiting for you, across every 
 things watch --area Work           # todos sitting directly in an area
 things watch "My Project" -i 2     # refresh every 2s (-i 0: only when you press r)
 things watch "My Project" --server https://my.domain   # another server
+things watch "My Project" --server # the local server, even with AWESOME_THINGS_MCP_URL set
 things watch "My Project" --direct # no server: call Things3 from this terminal
 ```
 
@@ -306,7 +307,11 @@ edited gets a coloured bar on the left for 30 seconds; overdue deadlines are red
 yellow. Fetches never overlap, and a failed one keeps the last list on screen with the error in the
 status line. Piped (`things watch | cat`) it prints one frame and exits.
 
-It reads through the local server (`things daemon`), not Things3 itself: the server already has
+With `AWESOME_THINGS_MCP_URL` set (`https://things.example.com/mcp`, token in
+`AWESOME_THINGS_MCP_TOKEN`) it reads from that server — the one your agents already use. If that
+one runs on Things Cloud, watching costs your Mac nothing.
+
+Otherwise it reads through the local server (`things daemon`), not Things3 itself: the server already has
 Automation access, so the terminal needs none. Port and token are the daemon's own, found without
 asking: port from the daemon's plist, then the config file; tokens from the plist, the config file
 and `AWESOME_THINGS_TOKEN`, tried in that order until one is accepted (`--token` replaces them).
@@ -515,6 +520,7 @@ or any path in `AWESOME_THINGS_CONFIG`). Every key mirrors an environment variab
   "domain": "things.example.com",
   "backend": "cloud",
   "cloud": { "email": "you@example.com", "password": "things-cloud-password" },
+  "mcp": { "url": "https://things.example.com/mcp", "token": "its-bearer-token" },
   "frp": { "serverAddr": "frp.example.com", "serverPort": 7000, "token": "frp-token" },
   "ngrok": { "authtoken": "ngrok-token" }
 }
@@ -543,6 +549,8 @@ or any path in `AWESOME_THINGS_CONFIG`). Every key mirrors an environment variab
 | `AWESOME_THINGS_CLOUD_EMAIL` | Things Cloud account email (cloud backend) | — |
 | `AWESOME_THINGS_CLOUD_PASSWORD` | Things Cloud account password (cloud backend) | — |
 | `AWESOME_THINGS_CLOUD_CACHE` | Path of the cloud cache file | `~/.local/share/awesome-things/cloud/<hash>.json` |
+| `AWESOME_THINGS_MCP_URL` | MCP URL of a remote awesome-things server — `things watch` reads from it instead of the local one | — |
+| `AWESOME_THINGS_MCP_TOKEN` | Bearer token of that server | — |
 | `NGROK_AUTHTOKEN` | ngrok auth token | — |
 | `FRP_SERVER_ADDR` | frp server address (required for frp) | — |
 | `FRP_SERVER_PORT` | frp server port | `7000` |

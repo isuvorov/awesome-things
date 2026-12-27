@@ -54,6 +54,22 @@ export const userConfigSchema = z
       .strict()
       .optional()
       .describe('Things Cloud account for the cloud backend'),
+    mcp: z
+      .object({
+        url: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('MCP URL of a remote awesome-things server (AWESOME_THINGS_MCP_URL)'),
+        token: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Bearer token of that server (AWESOME_THINGS_MCP_TOKEN)'),
+      })
+      .strict()
+      .optional()
+      .describe('Remote server `things watch` reads from instead of the local one'),
     signIdentity: z
       .string()
       .min(1)
@@ -150,6 +166,8 @@ export function toEnvironment(config: UserConfig): Array<{ names: string[]; valu
   add(['AWESOME_THINGS_BACKEND'], config.backend);
   add(['AWESOME_THINGS_CLOUD_EMAIL'], config.cloud?.email);
   add(['AWESOME_THINGS_CLOUD_PASSWORD'], config.cloud?.password);
+  add(['AWESOME_THINGS_MCP_URL'], config.mcp?.url);
+  add(['AWESOME_THINGS_MCP_TOKEN'], config.mcp?.token);
   for (const [key, suffix] of Object.entries(FRP_KEYS)) {
     add(
       [`AWESOME_THINGS_FRP_${suffix}`, `FRP_${suffix}`],

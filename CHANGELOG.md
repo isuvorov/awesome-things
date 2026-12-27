@@ -1,3 +1,15 @@
+# [1.17.0](https://github.com/isuvorov/awesome-things/compare/v1.16.0...v1.17.0) (2026-12-27)
+
+
+### Bug Fixes
+
+* **applescript:** cache reads and cap how often osascript is launched, so polling panes cannot exhaust WindowServer ports and kill the login session ([eb63451](https://github.com/isuvorov/awesome-things/commit/eb634516f1e2e2365274e4bb7799eb1063ad2a42))
+
+
+### Features
+
+* **cli:** watch reads from the server in AWESOME_THINGS_MCP_URL when it is set, instead of polling Things3 through the local one ([e5b081c](https://github.com/isuvorov/awesome-things/commit/e5b081c1c142937838d24dba838849d0313558e9))
+
 # [1.16.0](https://github.com/isuvorov/awesome-things/compare/v1.15.0...v1.16.0) (2026-12-25)
 
 

@@ -20,13 +20,13 @@ return out`);
 export async function listTags(): Promise<ListTagsResult> {
   const cloud = await cloudOps();
   if (cloud) return cloud.listTags();
-  const output = await execute(joinedNames('tags'));
+  const output = await execute(joinedNames('tags'), { read: true });
   return { tags: parseSimpleList(output) };
 }
 
 export async function listAreas(): Promise<ListAreasResult> {
   const cloud = await cloudOps();
   if (cloud) return cloud.listAreas();
-  const output = await execute(joinedNames('areas'));
+  const output = await execute(joinedNames('areas'), { read: true });
   return { areas: parseSimpleList(output) };
 }

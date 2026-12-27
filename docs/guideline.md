@@ -97,6 +97,7 @@ src/
 │   └── parsers.ts        # AppleScript output parsing
 └── utils/
     ├── applescript.ts    # AppleScript execution + escaping
+    ├── read-gate.ts      # createReadGate — cache + launch budget for osascript reads
     ├── auth.ts           # Token generation, Bearer / path-token checks, safeNextPath
     ├── create-server.ts  # Bun.serve / node:http wrapper with error handling
     ├── mcp-server.ts     # MCP tool registration (23 tools)
@@ -105,6 +106,7 @@ src/
 tests/
 ├── api.test.ts           # API layer tests
 ├── applescript.test.ts   # Unit tests for pure AppleScript utility functions
+├── read-gate.test.ts     # Read cache, launch budget, invalidation by writes, an hour of 20 panes
 ├── auth.test.ts          # Token / auth helpers
 ├── cloud.test.ts         # Cloud backend against an in-memory Things Cloud: ids, dates, replay, ops, 409, cache
 ├── user-config.test.ts   # config path, zod validation, env precedence, schema freshness
@@ -185,6 +187,17 @@ bun run release            # Build + test + semantic-release + npm publish
 
 ### AppleScript Layer (`applescript.ts`)
 - `execute(script)` — runs `osascript` via `node:child_process` (the published bin runs on Node)
+- `execute(script, { read: true })` — the same for a script that changes nothing, through the read
+  gate (`read-gate.ts`): one launch per script per 3s, concurrent callers share it, and launches
+  spend a budget of 60 at once, then one per 5s. Out of budget a known script answers with its last
+  value and refreshes in its turn; an unknown one waits. A write is never held back, and it drops
+  everything remembered
+
+Why the gate: every `osascript` opens a WindowServer connection. On 2026-12-26 WindowServer died
+with `PORT_SPACE` (exit code `0xc40000000004aaaa` — a full table of 305 834 Mach ports) and took the
+login session with it; in the hour before, 4 689 of its clients were `osascript`, ~1.4 a second. The
+ports lost per launch were not measured, the rate alone fits about one. `things watch` polling the
+local server is the likely source: one `osascript` per project per pane every 5 seconds.
 - `tellThings(command)` — wraps command in Things3 tell block
 - `quoteString(s)` — escapes string for AppleScript
 - `buildProperties(props)` — builds property list syntax
@@ -576,7 +589,8 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 | `clip()` cuts coloured lines and ends a cut with `\x1b[0m` | A colour opened before the cut never bleeds into the next row |
 | The terminal is restored on `q`, Ctrl+C, SIGTERM/SIGHUP and on `process.exit` | A crashed view must not leave the shell invisible and in raw mode |
 | No TTY on stdin or stdout → one frame, no colour unless `FORCE_COLOR` | `things watch \| cat` and scripts get the list and exit |
-| Reads through the local server by default, `--direct` calls Things3 in-process | A terminal has no Automation access (`-1743`); the daemon's launcher already has it |
+| `AWESOME_THINGS_MCP_URL` (+ `_MCP_TOKEN`) → reads from that server; a bare `--server` picks the local one | A remote server on Things Cloud launches no `osascript` here. When it is down the view says so — falling back to local would bring the polling back unnoticed |
+| Without it reads through the local server, `--direct` calls Things3 in-process | A terminal has no Automation access (`-1743`); the daemon's launcher already has it |
 | Port: plist (`installedServer()`) → config file (`readUserConfig()`) → `defaultPort` | The daemon runs under launchd without the shell env — it serves on what the plist and the file say |
 | Tokens: `--token`, else plist → config file → `AWESOME_THINGS_TOKEN`, a 401 tries the next | The shell's token can differ from the daemon's (it once did: `Unauthorized`); only the server knows which is current. They go only to localhost, never to a typed `--server` |
 | A local server that is down is an error in the view, retried every interval | Starting the server is the user's step (`things daemon`), never `watch`'s |
@@ -660,8 +674,8 @@ GitHub Actions runs on **macOS** (required for AppleScript):
 
 | Entry              | Limit  | Note                         |
 |--------------------|--------|------------------------------|
-| `lib/index.js`     | 15 KB  | Main API incl. the lazily loaded cloud backend (zod ignored) |
-| `lib/utils/applescript.js` | 1.5 KB | AppleScript utilities |
+| `lib/index.js`     | 16 KB  | Main API incl. the lazily loaded cloud backend (zod ignored) |
+| `lib/utils/applescript.js` | 2 KB | AppleScript utilities |
 
 ## Package Exports
 

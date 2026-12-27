@@ -150,7 +150,7 @@ src/
 │   └── autoload.ts       # Side-effect import, first line of cli/server/mcp
 ├── tui/                  # `things watch` — full-screen live view (read-only, no dependency)
 │   ├── app.ts            # runWatch: raw mode, alt screen, refresh loop, row-diff repaint
-│   ├── source.ts         # createSource, resolveEndpoint: local server by default, --direct opt-out
+│   ├── source.ts         # createSource, resolveEndpoint: AWESOME_THINGS_MCP_URL, else the local server; --direct
 │   ├── view.ts           # Pure frame rendering: state + size + now → lines
 │   ├── marks.ts          # Highlights for todos added / done / reopened / edited since last fetch
 │   ├── terminal.ts       # Tab title (OSC 0, push/pop) and Rex program status (OSC 7501)
@@ -158,7 +158,7 @@ src/
 │   ├── keys.ts           # Raw stdin → actions (QWERTY + Russian layout)
 │   └── text.ts           # Terminal column widths, truncate, wrap, ANSI-aware clip
 ├── tools/                # Output helpers (formatters, parsers, info, completion)
-└── utils/                # applescript, auth, create-server, mcp-server, openapi, tunnel
+└── utils/                # applescript, read-gate, auth, create-server, mcp-server, openapi, tunnel
 ```
 
 ## Server Reliability Rules
@@ -279,7 +279,10 @@ src/
 ## Live View Rules (`things watch`, `src/tui/`)
 - **Read-only.** No key in the view may change Things3 — it watches an agent's work, it does not
   compete with it
-- **Reads through the local server by default**, never Things3 directly: a terminal has no
+- **`AWESOME_THINGS_MCP_URL` + `AWESOME_THINGS_MCP_TOKEN` set → `watch` reads from that server**
+  (the user's is on mercury, Things Cloud, no `osascript`). It gets its own token only. Never add a
+  silent fallback to the local server: that brings the polling back unnoticed. Bare `--server` = local
+- **Without it reads through the local server**, never Things3 directly: a terminal has no
   Automation access (`-1743`), the daemon's launcher does. `--direct` is the opt-out. **Port and token are the daemon's**, not the shell's:
   launchd gives it no shell env, so it serves on the plist / config-file values. Port: plist →
   file → `defaultPort`. Tokens: plist → file → `AWESOME_THINGS_TOKEN`, a 401 tries the next one
@@ -371,6 +374,16 @@ src/
   `watch` live view), HTTP API (`server.ts`)
 - Todos/projects are addressed by **id or name**; todo ops also take `ids` for batches
 - Zod schemas validate all inputs
+
+## osascript Rules (`src/utils/read-gate.ts`)
+- **Every `osascript` costs WindowServer Mach ports, and running out kills the login session** — it
+  happened on 2026-12-26 at ~1.4 launches a second. Never poll Things3 through AppleScript without a
+  limit that holds for any number of clients
+- **A script that changes nothing is called as `execute(script, { read: true })`** — that is what
+  puts it behind the gate (cache 3s, budget 60 + one per 5s). A new read op without the flag is
+  unlimited and also wipes the cache on every call. **Never pass the flag for a write**: it would be
+  skipped when the same script ran a moment ago
+- Do not reproduce the leak on the user's Mac by launching `osascript` in bulk
 
 ## Todo Semantics Rules
 - **Completing is not deleting.** `complete_todo` → Logbook as *done*; `cancel_todo` → Logbook as

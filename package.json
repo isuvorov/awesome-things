@@ -103,7 +103,7 @@
   "size-limit": [
     {
       "path": "lib/index.js",
-      "limit": "15kb",
+      "limit": "16kb",
       "ignore": [
         "zod",
         "node:*"
@@ -111,7 +111,7 @@
     },
     {
       "path": "lib/utils/applescript.js",
-      "limit": "1.5kb",
+      "limit": "2kb",
       "ignore": [
         "node:*"
       ]

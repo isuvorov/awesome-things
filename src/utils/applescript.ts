@@ -4,6 +4,7 @@
  */
 
 import { execFile } from 'node:child_process';
+import { createReadGate } from './read-gate.js';
 
 const debug = process.env.DEBUG;
 
@@ -52,7 +53,24 @@ function isDebug(): boolean {
   return debug === '*' || debug === 'applescript' || debug === 'things';
 }
 
-export async function execute(script: string): Promise<string> {
+const readGate = createReadGate();
+
+/**
+ * Runs a script against Things3. `read: true` is for scripts that change nothing: those go
+ * through the read gate, so polling cannot launch `osascript` without limit. Everything else
+ * runs at once and drops what the gate remembers.
+ */
+export async function execute(script: string, options: { read?: boolean } = {}): Promise<string> {
+  if (options.read) return readGate.read(script, () => runScript(script));
+  readGate.invalidate();
+  try {
+    return await runScript(script);
+  } finally {
+    readGate.invalidate();
+  }
+}
+
+async function runScript(script: string): Promise<string> {
   if (isDebug()) {
     console.error('\x1b[2m[applescript] ▶\x1b[0m', script.replace(/\n/g, ' \\n '));
   }

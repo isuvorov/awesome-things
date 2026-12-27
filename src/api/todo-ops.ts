@@ -207,7 +207,7 @@ set projLine to safeProjects as string
 set AppleScript's text item delimiters to tid
 return idLine & "\n" & nameLine & "\n" & statusLine & "\n" & noteLine & "\n" & dateLine & "\n" & tagLine & "\n" & projLine`);
 
-  const output = await execute(script);
+  const output = await execute(script, { read: true });
   const todos = parseTodoColumns(output);
   const filtered = filterTodosByStatus(todos, args.status);
   return { list: listName, todos: filtered };
@@ -272,7 +272,7 @@ end if
 set sep to character id ${FIELD_SEPARATOR.charCodeAt(0)}
 return todoId & sep & todoName & sep & todoStatus & sep & todoNotes & sep & dueStr & sep & whenStr & sep & todoTags & sep & projName & sep & areaName & sep & createdStr & sep & modifiedStr & sep & completedStr`)}`;
 
-  const todo = parseTodoDetails(await execute(script));
+  const todo = parseTodoDetails(await execute(script, { read: true }));
   if (!todo) throw new NotFoundError(`Todo not found: ${args.id}`);
   return { todo };
 }
@@ -467,7 +467,7 @@ else
   return outputStr
 end if`);
 
-  const output = await execute(script);
+  const output = await execute(script, { read: true });
   const results = parseSearchLines(output);
   return { query: args.query, results };
 }

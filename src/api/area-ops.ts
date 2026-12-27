@@ -101,7 +101,7 @@ set outputStr to output as string
 set AppleScript's text item delimiters to tid
 return outputStr`);
 
-  const output = await execute(script);
+  const output = await execute(script, { read: true });
   const seen = new Set<string>();
   const todos: TodoItem[] = [];
   for (const todo of parseTodoLines(output)) {

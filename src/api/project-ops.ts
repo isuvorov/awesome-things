@@ -200,7 +200,7 @@ end repeat
 set AppleScript's text item delimiters to linefeed
 return output as string`);
 
-  const output = await execute(script);
+  const output = await execute(script, { read: true });
   const projects = parseProjectLines(output, true);
   if (!args.area) return { projects };
 
@@ -293,7 +293,7 @@ end repeat
 set AppleScript's text item delimiters to linefeed
 return output as string`);
 
-  const output = await execute(script);
+  const output = await execute(script, { read: true });
   const todos = parseTodoLines(output);
   const filtered = filterTodosByStatus(todos, args.status);
   return { project: label, id: projectId, todos: filtered };

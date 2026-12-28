@@ -11,7 +11,9 @@ permissions:
 jobs:
   release:
     name: Release
-    runs-on: macos-latest
+    # Intel: arm64 macOS runners run out, and a release is dropped after 15 minutes in the queue.
+    # macOS at all, because the launcher tests compile and codesign for real.
+    runs-on: macos-15-intel
     permissions:
       contents: write # to be able to publish a GitHub release
       issues: write # to be able to comment on released issues

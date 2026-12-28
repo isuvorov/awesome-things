@@ -601,6 +601,18 @@ in the header; `now` is the agent's current step (`▶`, bold). Tags compare cas
 ignore U+FE0F. The crown wins when both are set; done todos ignore them; neither
 is printed in the tag line. This is the contract the `life:agent-plan` skill writes against.
 
+Colours: the todo's *name* carries its state, not only the icon (`nameColor()` in `view.ts`).
+
+| State | Icon | Name |
+|---|---|---|
+| Waits for the owner | magenta `!` | bold white |
+| In progress (`now`) | yellow `▶` | bold yellow |
+| To do | cyan `○` | cyan |
+| Done / cancelled | green `✓` / gray `✗` | dim |
+
+Cyan text in the body means "to do", so tags are gray and the per-project rules are bold white. In
+the status line only the first `loading…` is yellow; the `updating…` of every refresh is dim.
+
 Marks: a todo added, completed/cancelled, reopened or edited since the previous fetch gets a
 coloured bar for `MARK_MS` (30s). The first load marks nothing. Keys are mapped on both QWERTY and
 the Russian ЙЦУКЕН layout.

@@ -164,6 +164,18 @@ function dueColor(due: string, today: string, open: boolean): Paint {
   return gray;
 }
 
+/**
+ * The name carries the state, not only the icon: bold white waits for the owner, bold yellow is
+ * the step in progress, cyan is still to do, dim is over. Nothing else in the body is cyan text,
+ * or it reads as one more todo.
+ */
+function nameColor(open: boolean, forYou: boolean, current: boolean): Paint {
+  if (!open) return dim;
+  if (forYou) return bold;
+  if (current) return (s) => bold(yellow(s));
+  return cyan;
+}
+
 /** Pieces joined by two spaces: whatever fits stays, the first one that does not is truncated. */
 function fitPieces(pieces: Piece[], width: number): string {
   let out = '';
@@ -206,7 +218,7 @@ function todoLines(
           : current
             ? yellow('\u25B6')
             : cyan('\u25CB');
-  const paintName = !open ? dim : forYou || current ? bold : plain;
+  const paintName = nameColor(open, forYou, current);
   // Cmd+click on the icon or the name opens the todo in Things3.
   const toThings: Paint = state.links ? (text) => hyperlink(thingsUrl(todo.id), text) : plain;
 
@@ -228,7 +240,7 @@ function todoLines(
   }
   if (todo.project && showProject) meta.push({ text: todo.project, paint: gray });
   const tags = hashTags(todo.tags);
-  if (tags) meta.push({ text: tags, paint: open ? cyan : dim });
+  if (tags) meta.push({ text: tags, paint: open ? gray : dim });
   if (meta.length > 0) lines.push(pad + fitPieces(meta, room));
 
   // What the owner has to do is usually spelled out in the notes — always show that line.
@@ -240,9 +252,9 @@ function todoLines(
 }
 
 /** `── done · 5 ──────` across the whole width. */
-function rule(label: string, width: number, paint: Paint = dim): string {
-  const head = `\u2500\u2500 ${label} `;
-  return paint(head + '\u2500'.repeat(Math.max(0, width - textWidth(head))));
+function rule(label: string, width: number, paint: Paint = dim, paintLabel = paint): string {
+  const tail = '\u2500'.repeat(Math.max(0, width - textWidth(label) - 4));
+  return `${paint('\u2500\u2500')} ${paintLabel(label)} ${paint(tail)}`;
 }
 
 /**
@@ -273,7 +285,7 @@ export function bodyLines(state: WatchState, width: number, now: number): string
     for (const [project, todos] of groups) {
       if (!first) lines.push('');
       first = false;
-      lines.push(rule(`${project || 'no project'} \u00B7 ${todos.length}`, width, cyan));
+      lines.push(rule(`${project || 'no project'} \u00B7 ${todos.length}`, width, dim, bold));
       for (const todo of todos) lines.push(...todoLines(todo, state, width, now, today, false));
     }
   } else {
@@ -322,10 +334,12 @@ function header(state: WatchState, width: number): string {
 function footer(state: WatchState, width: number, now: number, above: number, below: number) {
   const status: Piece[] = [];
   if (state.loading) {
-    status.push({
-      text: state.updatedAt ? '\u27F3 updating\u2026' : '\u27F3 loading\u2026',
-      paint: yellow,
-    });
+    // Yellow only while there is nothing to look at yet: a refresh every few seconds is routine.
+    status.push(
+      state.updatedAt
+        ? { text: '\u27F3 updating\u2026', paint: dim }
+        : { text: '\u27F3 loading\u2026', paint: yellow },
+    );
   } else if (state.error) {
     status.push({ text: `\u2717 ${state.error}`, paint: red });
   } else if (state.updatedAt !== undefined) {

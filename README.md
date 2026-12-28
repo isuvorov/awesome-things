@@ -302,6 +302,9 @@ right, in the folder of the program running there — next to an agent, that age
 mkdir -p ~/.config/rex && awesome-things rex >> ~/.config/rex/init.lua && rex config reload
 ```
 
+**Colours are states:** bold white waits for you, bold yellow is in progress, cyan is still to do,
+dim is done.
+
 Keys work on a Russian layout too (`к` refreshes, `й` quits). A todo that was just added, completed or
 edited gets a coloured bar on the left for 30 seconds; overdue deadlines are red, today's
 yellow. Fetches never overlap, and a failed one keeps the last list on screen with the error in the

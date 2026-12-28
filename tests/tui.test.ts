@@ -328,6 +328,27 @@ describe('now and you tags', () => {
     expect(lines[6]).toBe(' \u25CB Ship the skill');
   });
 
+  test('each state has its own name colour', () => {
+    const lines = bodyLines(
+      state({
+        todos: [
+          todo('1', 'Waits', { tags: 'you' }),
+          todo('2', 'Runs', { tags: 'now' }),
+          todo('3', 'Later', { tags: 'cli' }),
+          todo('4', 'Over', { status: 'completed', tags: 'now' }),
+        ],
+      }),
+      44,
+      NOW,
+    );
+    const line = (name: string) => lines.find((l) => l.includes(name))!;
+    expect(line('Waits')).toEndWith('\x1b[1mWaits\x1b[22m');
+    expect(line('Runs')).toEndWith('\x1b[1m\x1b[33mRuns\x1b[39m\x1b[22m');
+    expect(line('Later')).toEndWith('\x1b[36mLater\x1b[39m');
+    expect(line('Over')).toEndWith('\x1b[2mOver\x1b[22m');
+    expect(line('#cli')).not.toContain('\x1b[36m');
+  });
+
   test('tags match in any case, and you wins over now', () => {
     const lines = plain(state({ todos: [todo('1', 'Both', { tags: 'NOW, You' })] }));
     expect(lines[1]).toBe(' ! Both');
@@ -407,6 +428,14 @@ describe('renderFrame', () => {
     expect(status({ loading: true, updatedAt: undefined })).toStartWith('\u27F3 loading');
     expect(status({ error: 'HTTP 500' })).toStartWith('\u2717 HTTP 500');
     expect(status({ intervalMs: 0 })).toContain('manual');
+  });
+
+  test('only the first load is yellow, a routine refresh is dim', () => {
+    const status = (s: Partial<WatchState>) =>
+      renderFrame(state({ loading: true, ...s }), { columns: 80, rows: 5 }, NOW).lines.at(-1)!;
+    expect(status({ updatedAt: undefined })).toStartWith('\x1b[33m\u27F3 loading');
+    expect(status({})).toStartWith('\x1b[2m\u27F3 updating');
+    expect(status({})).not.toContain('\x1b[33m');
   });
 
   test('a narrow pane drops hints before it drops the status', () => {

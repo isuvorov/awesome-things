@@ -295,8 +295,11 @@ src/
   `life:agent-plan`, `save-things`, studio rules §10 in `axxxdev/index`, area *AI Space*):
   `👑` = waits for the owner → top block with its note (`you` is accepted as the old spelling),
   `now` = the agent's current step → `▶`. Renaming either breaks every agent prompt using them
+- **A When after today = put off** (`isLater()`): the todo, 👑 included, goes to the *later* block and
+  out of the header count, tab title and Rex status until that day. Needs `when` in the lists, so the
+  server `watch` reads from must be updated too (mercury: version in `axxxdev/devops-things3`)
 - **A todo's name is coloured by its state** (`nameColor()`): 👑 bold white, `now` bold yellow, to do
-  cyan, done dim. No other cyan text in the body, and no yellow for a routine `updating…` — only the
+  cyan, put off gray, done dim. No other cyan text in the body, and no yellow for a routine `updating…` — only the
   first `loading…` is yellow
 - **Keep your own plan there too**: this repo's agent works in project `awesome-things` (area
   *AI Space*, notes hold `path: ~/projects/isuvorov-awesome-things`) — `#now` on the current

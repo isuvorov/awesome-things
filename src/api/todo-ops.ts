@@ -33,7 +33,7 @@ import { cloudOps } from './backend.js';
 import { runBatch } from './batch.js';
 import { NotFoundError } from './errors.js';
 import { applyChecklist } from './url-scheme.js';
-import { applyWhen } from './when.js';
+import { applyWhen, FORMAT_DATE_HANDLER, fetchWhens, WHEN_OF_ITEM } from './when.js';
 
 /**
  * Things3 refuses `set due date to missing value` with -1700 ("Can't make missing
@@ -136,7 +136,8 @@ export async function listTodos(args: ListTodosArgs): Promise<ListTodosResult> {
   // Re-inlining `every to do of list "X"` inside the loop made it O(n) full-list
   // scans — that is what turned a 40-item list into a 4-second call.
   const listRef = `every to do of theList`;
-  const script = tellThings(`
+  const script = `${FORMAT_DATE_HANDLER}
+${tellThings(`
 set theList to list ${quoteString(listName)}
 set todoCount to count of ${listRef}
 if todoCount is 0 then return ""
@@ -146,6 +147,7 @@ set allStatuses to status of ${listRef}
 set allNotes to notes of ${listRef}
 set allDueDates to due date of ${listRef}
 set allTags to tag names of ${listRef}
+${fetchWhens(listRef)}
 set allProjects to {}
 try
   set allProjects to project of ${listRef}
@@ -154,6 +156,7 @@ set safeDates to {}
 set safeNotes to {}
 set safeProjects to {}
 set safeTags to {}
+set safeWhens to {}
 repeat with i from 1 to todoCount
   set dd to item i of allDueDates
   if dd is missing value then
@@ -194,6 +197,8 @@ repeat with i from 1 to todoCount
     end if
   end if
   set end of safeProjects to projName
+  ${WHEN_OF_ITEM}
+  set end of safeWhens to whenStr
 end repeat
 set tid to AppleScript's text item delimiters
 set AppleScript's text item delimiters to "\t"
@@ -204,36 +209,15 @@ set noteLine to safeNotes as string
 set dateLine to safeDates as string
 set tagLine to safeTags as string
 set projLine to safeProjects as string
+set whenLine to safeWhens as string
 set AppleScript's text item delimiters to tid
-return idLine & "\n" & nameLine & "\n" & statusLine & "\n" & noteLine & "\n" & dateLine & "\n" & tagLine & "\n" & projLine`);
+return idLine & "\n" & nameLine & "\n" & statusLine & "\n" & noteLine & "\n" & dateLine & "\n" & tagLine & "\n" & projLine & "\n" & whenLine`)}`;
 
   const output = await execute(script, { read: true });
   const todos = parseTodoColumns(output);
   const filtered = filterTodosByStatus(todos, args.status);
   return { list: listName, todos: filtered };
 }
-
-/**
- * AppleScript handlers cannot live inside a `tell` block, so this one is prepended to
- * the script. Dates come out as YYYY-MM-DD (plus HH:MM), never the locale's date string.
- */
-const FORMAT_DATE_HANDLER = `on fmtDate(d, withTime)
-  if d is missing value then return ""
-  set y to year of d as string
-  set m to month of d as integer
-  if m < 10 then set m to "0" & m
-  set dd to day of d
-  if dd < 10 then set dd to "0" & dd
-  set out to y & "-" & m & "-" & dd
-  if withTime then
-    set hh to (time of d) div 3600
-    if hh < 10 then set hh to "0" & hh
-    set mm to ((time of d) mod 3600) div 60
-    if mm < 10 then set mm to "0" & mm
-    set out to out & " " & hh & ":" & mm
-  end if
-  return out
-end fmtDate`;
 
 /** One todo by id, with every field AppleScript exposes — the web page and get_todo use it. */
 export async function getTodo(args: GetTodoArgs): Promise<GetTodoResult> {

@@ -108,8 +108,8 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
     function tell() {
       if (closed || !announce) return;
       const out =
-        titleSequence(tabTitle(state.title, state.todos)) +
-        statusSequence(state.title, state.todos);
+        titleSequence(tabTitle(state.title, state.todos, now())) +
+        statusSequence(state.title, state.todos, now());
       if (out === told) return;
       told = out;
       stdout.write(out);

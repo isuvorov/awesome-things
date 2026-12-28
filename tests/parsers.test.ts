@@ -30,6 +30,7 @@ describe('parseTodoLines', () => {
         dueDate: '2024-01-01',
         tags: 'shopping',
         project: '',
+        when: '',
       },
     ]);
   });
@@ -56,11 +57,18 @@ describe('parseTodoLines', () => {
       dueDate: '',
       tags: '',
       project: '',
+      when: '',
     });
   });
 });
 
 describe('parseTodoColumns', () => {
+  test('the eighth line is the When day', () => {
+    const [a, b] = parseTodoColumns('1\t2\nA\tB\nopen\topen\n\t\n\t\n\t\n\t\n\t2026-12-30');
+    expect(a!.when).toBe('');
+    expect(b!.when).toBe('2026-12-30');
+  });
+
   test('returns empty array for empty string', () => {
     expect(parseTodoColumns('')).toEqual([]);
   });
@@ -71,7 +79,7 @@ describe('parseTodoColumns', () => {
 
   test('pads missing lines when trailing empty lines are trimmed', () => {
     expect(parseTodoColumns('a\nb\nc')).toEqual([
-      { id: 'a', name: 'b', status: 'c', notes: '', dueDate: '', tags: '', project: '' },
+      { id: 'a', name: 'b', status: 'c', notes: '', dueDate: '', tags: '', project: '', when: '' },
     ]);
   });
 
@@ -87,6 +95,7 @@ describe('parseTodoColumns', () => {
         dueDate: '2024-01-01',
         tags: 'shopping',
         project: 'MyProj',
+        when: '',
       },
     ]);
   });
@@ -104,6 +113,7 @@ describe('parseTodoColumns', () => {
       dueDate: '2024-01-01',
       tags: 'tag1',
       project: 'Proj1',
+      when: '',
     });
     expect(result[1]).toEqual({
       id: 'id2',
@@ -113,6 +123,7 @@ describe('parseTodoColumns', () => {
       dueDate: '',
       tags: 'tag2',
       project: '',
+      when: '',
     });
   });
 
@@ -128,6 +139,7 @@ describe('parseTodoColumns', () => {
       dueDate: '',
       tags: '',
       project: '',
+      when: '',
     });
   });
 

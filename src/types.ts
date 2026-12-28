@@ -21,6 +21,11 @@ export interface TodoItem {
   dueDate: string;
   tags: string;
   project: string;
+  /**
+   * Things' "When" (activation date), YYYY-MM-DD, '' when undated — not the deadline. A day in
+   * the future means the todo is put off until then. Missing only when an older server answers.
+   */
+  when?: string;
 }
 
 export interface SearchResultItem {
@@ -53,7 +58,6 @@ export interface ActionResult {
 
 /** One todo with everything AppleScript knows about it — what `get_todo` and `/todo/{id}` show. */
 export interface TodoDetails extends TodoItem {
-  /** Things' "When" (activation date), YYYY-MM-DD — not the deadline. */
   when: string;
   area: string;
   /** YYYY-MM-DD HH:MM, local time of the Mac. */

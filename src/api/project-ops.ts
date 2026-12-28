@@ -19,6 +19,7 @@ import {
 import { cloudOps } from './backend.js';
 import { AmbiguousError, NotFoundError } from './errors.js';
 import { createTodo } from './todo-ops.js';
+import { FORMAT_DATE_HANDLER, fetchWhens, WHEN_OF_ITEM } from './when.js';
 
 export async function createProject(args: CreateProjectArgs): Promise<ActionResult> {
   const cloud = await cloudOps();
@@ -246,7 +247,8 @@ export async function getProjectTodos(args: GetProjectTodosArgs): Promise<GetPro
   if (!label) throw new Error('Either id or project_name must be provided');
   const projectId = args.id ?? (await resolveProjectId(label));
   const projRef = `every to do of project id ${quoteString(projectId)}`;
-  const script = tellThings(`
+  const script = `${FORMAT_DATE_HANDLER}
+${tellThings(`
 set todoCount to count of ${projRef}
 if todoCount is 0 then return ""
 set allIds to id of ${projRef}
@@ -255,6 +257,7 @@ set allStatuses to status of ${projRef}
 set allNotes to notes of ${projRef}
 set allDueDates to due date of ${projRef}
 set allTags to tag names of ${projRef}
+${fetchWhens(projRef)}
 set output to {}
 repeat with i from 1 to todoCount
   set todoStatus to item i of allStatuses as string
@@ -288,10 +291,12 @@ repeat with i from 1 to todoCount
   set tp to text items of tt
   set AppleScript's text item delimiters to " "
   set tt to tp as string
-  set end of output to (item i of allIds) & tab & (item i of allNames) & tab & todoStatus & tab & nn & tab & todoDueDate & tab & tt
+  ${WHEN_OF_ITEM}
+  -- The empty field is the project: the caller already knows it.
+  set end of output to (item i of allIds) & tab & (item i of allNames) & tab & todoStatus & tab & nn & tab & todoDueDate & tab & tt & tab & "" & tab & whenStr
 end repeat
 set AppleScript's text item delimiters to linefeed
-return output as string`);
+return output as string`)}`;
 
   const output = await execute(script, { read: true });
   const todos = parseTodoLines(output);

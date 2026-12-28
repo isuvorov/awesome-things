@@ -225,7 +225,7 @@ describe('listTodos', () => {
 
   test('parses column output with id', async () => {
     resetExecute(
-      'id1\tid2\nBuy milk\tClean house\nopen\tcompleted\nnote1\tnote2\n2024-01-15\t\nshop\t\nProj1\t',
+      'id1\tid2\nBuy milk\tClean house\nopen\tcompleted\nnote1\tnote2\n2024-01-15\t\nshop\t\nProj1\t\n2024-01-10\t',
     );
     const result = await listTodos({ list: 'inbox' });
     expect(result.list).toBe('Inbox');
@@ -238,6 +238,7 @@ describe('listTodos', () => {
       dueDate: '2024-01-15',
       tags: 'shop',
       project: 'Proj1',
+      when: '2024-01-10',
     });
     expect(result.todos[1]).toEqual({
       id: 'id2',
@@ -247,6 +248,7 @@ describe('listTodos', () => {
       dueDate: '',
       tags: '',
       project: '',
+      when: '',
     });
   });
 
@@ -637,7 +639,7 @@ describe('getProjectTodos', () => {
   });
 
   test('parses project todos with id', async () => {
-    resetExecuteMulti(PROJECTS, 'tid1\tTask A\topen\tnote\t2024-06-01\ttag1');
+    resetExecuteMulti(PROJECTS, 'tid1\tTask A\topen\tnote\t2024-06-01\ttag1\t\t2024-05-30');
     const result = await getProjectTodos({ project_name: 'My Project' });
     expect(result.todos).toHaveLength(1);
     expect(result.todos[0]).toEqual({
@@ -648,7 +650,11 @@ describe('getProjectTodos', () => {
       dueDate: '2024-06-01',
       tags: 'tag1',
       project: '',
+      when: '2024-05-30',
     });
+    const script = executeCalls.at(-1)!;
+    expect(script).toStartWith('on fmtDate(d, withTime)');
+    expect(script).toContain('set allWhens to activation date of every to do of project id "pid2"');
   });
 
   test('filters by status', async () => {
@@ -1215,13 +1221,18 @@ describe('createProject with todos', () => {
 
 describe('getAreaTodos', () => {
   test('filters the built-in lists by area name', async () => {
-    resetExecute('A1\tPay rent\topen\tnote\t2026-03-01\tmoney');
+    resetExecute('A1\tPay rent\topen\tnote\t2026-03-01\tmoney\t\t2026-02-27');
     const result = await getAreaTodos({ area_name: 'Life' });
     expect(executeCalls[0]).toContain('set wantedArea to "Life"');
     expect(executeCalls[0]).not.toContain('every to do of area');
     expect(result.area).toBe('Life');
     expect(result.todos).toHaveLength(1);
-    expect(result.todos[0]).toMatchObject({ id: 'A1', name: 'Pay rent', dueDate: '2026-03-01' });
+    expect(result.todos[0]).toMatchObject({
+      id: 'A1',
+      name: 'Pay rent',
+      dueDate: '2026-03-01',
+      when: '2026-02-27',
+    });
   });
 
   test('de-duplicates todos that show up in several lists', async () => {

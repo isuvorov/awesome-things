@@ -1,5 +1,5 @@
 import type { TodoItem } from '../types.js';
-import { isForYou, YOU_TAG } from './view.js';
+import { isForYou, localDay, YOU_TAG } from './view.js';
 
 /**
  * What `watch` tells the terminal about itself, beyond the screen: the tab title, and — for
@@ -23,9 +23,15 @@ const STATUS_MSG_BYTES = 2048;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters
 const CONTROL = /[\x00-\x1f\x7f]/g;
 
+/** What waits for the owner today — a 👑 put off to a later day does not mark the tab. */
+function waitingAt(todos: TodoItem[] | undefined, now: number): TodoItem[] {
+  const today = localDay(now);
+  return todos?.filter((todo) => isForYou(todo, today)) ?? [];
+}
+
 /** `📋 awesome-things`, or `👑 awesome-things · 2 for you` while todos wait for the owner. */
-export function tabTitle(title: string, todos: TodoItem[] | undefined): string {
-  const waiting = todos?.filter(isForYou).length ?? 0;
+export function tabTitle(title: string, todos: TodoItem[] | undefined, now: number): string {
+  const waiting = waitingAt(todos, now).length;
   return waiting > 0 ? `${YOU_TAG} ${title} \u00B7 ${waiting} for you` : `\uD83D\uDCCB ${title}`;
 }
 
@@ -53,8 +59,8 @@ export function base64Utf8(text: string, maxBytes: number): string {
  * session picker until they are done. Nothing waiting → `clear`. Terminals that do not know
  * OSC 7501 ignore it, which the protocol relies on.
  */
-export function statusSequence(title: string, todos: TodoItem[] | undefined): string {
-  const waiting = todos?.filter(isForYou) ?? [];
+export function statusSequence(title: string, todos: TodoItem[] | undefined, now: number): string {
+  const waiting = waitingAt(todos, now);
   if (waiting.length === 0) return '\x1b]7501;state=clear\x1b\\';
   const first = waiting[0]!.name;
   const msg = waiting.length === 1 ? first : `${first} (+${waiting.length - 1} more)`;

@@ -235,7 +235,7 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 ```
 
 ```
-▸ My Project       3 open · 1 for you · 1 done
+▸ My Project       4 open · 1 for you · 1 done
 ──────────────────────────────────────────────
 ── waiting for you · 1 ───────────────────────
  ! Pick the logo variant                      ← tagged 👑: the owner's move
@@ -245,6 +245,10 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
    ⚑ 2026-12-20
 ▍○ Write the tests                            ← just added by the agent
    ↗ github.com/me/repo/pull/7                ← a link from its notes, Cmd+click
+ 
+── later · 1 ─────────────────────────────────
+ ! Approve the invoice                        ← 👑 put off: its When is Wednesday
+   ◷ Wed 2026-12-30
 ── done · 1 ──────────────────────────────────
 ▍✓ Parse the keys                             ← just ticked off
 ● 3s ago      r refresh  c done  n notes  q quit
@@ -271,6 +275,8 @@ Two tags turn the plan into a conversation. **`👑`** (the crown) — the todo 
 to a *waiting for you* block at the very top, with the first line of its notes, and the header
 counts it. Filter Things3 by the 👑 tag, or run `things watch --tag 👑`, and you see everything
 every agent waits for, across all projects (`you` still works as the old spelling).
+Not today? Give the todo a *When*: until that day it sits in the *later* block — out of *waiting for
+you*, the counter and the tab title — and on the day it comes back by itself.
 **`#now`** — the step the agent is on, drawn with `▶`. Both match in any case and disappear from
 the tag line, since the icon already says it; once a todo is done they mean nothing.
 
@@ -303,7 +309,7 @@ mkdir -p ~/.config/rex && awesome-things rex >> ~/.config/rex/init.lua && rex co
 ```
 
 **Colours are states:** bold white waits for you, bold yellow is in progress, cyan is still to do,
-dim is done.
+gray is put off, dim is done.
 
 Keys work on a Russian layout too (`к` refreshes, `й` quits). A todo that was just added, completed or
 edited gets a coloured bar on the left for 30 seconds; overdue deadlines are red, today's

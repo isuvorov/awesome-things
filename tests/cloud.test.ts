@@ -433,7 +433,12 @@ describe('cloud reads', () => {
       dueDate: formatDay(T + 86_400 * 3),
       tags: 'urgent',
       project: '',
+      when: formatDay(T),
     });
+    const upcoming = (await ops.listTodos({ list: 'upcoming' })).todos[0]!;
+    expect(upcoming.when! > formatDay(T)).toBe(true);
+    const inbox = (await ops.listTodos({ list: 'inbox' })).todos[0]!;
+    expect(inbox.when).toBe('');
   });
 
   test('get_todo reports the area inherited from the project and 404s on unknown ids', async () => {

@@ -85,12 +85,23 @@ const tagKey = (tag: string) => tag.toLowerCase().replace(/\uFE0F/g, '');
 export const hasTag = (todo: TodoItem, tag: string) =>
   tagList(todo.tags).some((t) => tagKey(t) === tagKey(tag));
 
-/** Open and waiting for the owner. Wins over `now` when a todo carries both. */
-export const isForYou = (todo: TodoItem) =>
-  isOpen(todo) && tagList(todo.tags).some((t) => YOU_TAGS.has(tagKey(t)));
+/** Tagged 👑, whatever its status or day. Wins over `now` when a todo carries both. */
+const isCrowned = (todo: TodoItem) => tagList(todo.tags).some((t) => YOU_TAGS.has(tagKey(t)));
 
 /** Open and being worked on right now. */
-export const isNow = (todo: TodoItem) => isOpen(todo) && !isForYou(todo) && hasTag(todo, NOW_TAG);
+export const isNow = (todo: TodoItem) => isOpen(todo) && !isCrowned(todo) && hasTag(todo, NOW_TAG);
+
+/**
+ * Open, but put off: its "When" is after `today` (YYYY-MM-DD). The owner said "not before
+ * Wednesday", so until then a 👑 is not a question that burns — on the day it comes back by
+ * itself. The agent's current step is never put off, whatever date it carries.
+ */
+export const isLater = (todo: TodoItem, today: string) =>
+  isOpen(todo) && !isNow(todo) && (todo.when ?? '') > today;
+
+/** Open and waiting for the owner now. */
+export const isForYou = (todo: TodoItem, today: string) =>
+  isOpen(todo) && isCrowned(todo) && !isLater(todo, today);
 
 /** Opens the todo (or project) in the Things3 app — no URL-scheme token needed for `show`. */
 export function thingsUrl(id: string): string {
@@ -140,6 +151,14 @@ export function ago(ms: number): string {
   return `${Math.floor(s / 3600)}h ago`;
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** `Wed 2026-12-30` — a day is put off to is remembered as "Wednesday", not as a number. */
+export function dayLabel(day: string): string {
+  const weekday = WEEKDAYS[new Date(`${day}T12:00:00`).getDay()];
+  return weekday ? `${weekday} ${day}` : day;
+}
+
 /** `#a #b` — without `now` / `you`, which the icon and the section already say. */
 function hashTags(tags: string): string {
   return tagList(tags)
@@ -166,11 +185,12 @@ function dueColor(due: string, today: string, open: boolean): Paint {
 
 /**
  * The name carries the state, not only the icon: bold white waits for the owner, bold yellow is
- * the step in progress, cyan is still to do, dim is over. Nothing else in the body is cyan text,
- * or it reads as one more todo.
+ * the step in progress, cyan is still to do, gray is put off, dim is over. Nothing else in the
+ * body is cyan text, or it reads as one more todo.
  */
-function nameColor(open: boolean, forYou: boolean, current: boolean): Paint {
+function nameColor(open: boolean, forYou: boolean, current: boolean, later: boolean): Paint {
   if (!open) return dim;
+  if (later) return gray;
   if (forYou) return bold;
   if (current) return (s) => bold(yellow(s));
   return cyan;
@@ -206,19 +226,22 @@ function todoLines(
   const room = Math.max(1, width - INDENT);
   const pad = ' '.repeat(INDENT);
   const gutter = mark ? MARK_COLOR[mark.kind]('\u258D') : ' ';
-  const forYou = isForYou(todo);
+  const forYou = isForYou(todo, today);
+  const later = isLater(todo, today);
   const current = isNow(todo);
   const icon =
     todo.status === 'completed'
       ? green('\u2713')
       : todo.status === 'canceled'
         ? gray('\u2717')
-        : forYou
-          ? magenta('!')
-          : current
-            ? yellow('\u25B6')
-            : cyan('\u25CB');
-  const paintName = nameColor(open, forYou, current);
+        : later
+          ? gray(isCrowned(todo) ? '!' : '\u25CB')
+          : forYou
+            ? magenta('!')
+            : current
+              ? yellow('\u25B6')
+              : cyan('\u25CB');
+  const paintName = nameColor(open, forYou, current, later);
   // Cmd+click on the icon or the name opens the todo in Things3.
   const toThings: Paint = state.links ? (text) => hyperlink(thingsUrl(todo.id), text) : plain;
 
@@ -227,12 +250,13 @@ function todoLines(
   );
 
   const meta: Piece[] = [];
+  if (later) meta.push({ text: `\u25F7 ${dayLabel(todo.when!)}`, paint: plain });
   if (todo.dueDate) {
     meta.push({ text: `\u2691 ${todo.dueDate}`, paint: dueColor(todo.dueDate, today, open) });
   }
   // Links from the notes: what an agent ships — a PR, a doc, a page — one click away.
   for (const url of findUrls(todo.notes)) {
-    const color = open ? brightBlue : dim;
+    const color = !open ? dim : later ? gray : brightBlue;
     meta.push({
       text: `\u2197 ${urlLabel(url)}`,
       paint: state.links ? (text) => hyperlink(url, color(text)) : color,
@@ -259,7 +283,8 @@ function rule(label: string, width: number, paint: Paint = dim, paintLabel = pai
 
 /**
  * Every body line, unscrolled: what waits for the owner first, then the other open todos in
- * Things' own order, then the done ones under a rule (or one line saying how many are hidden).
+ * Things' own order, then what is put off to a later day, soonest first, then the done ones under
+ * a rule (or one line saying how many are hidden).
  */
 export function bodyLines(state: WatchState, width: number, now: number): string[] {
   if (!state.todos) {
@@ -269,8 +294,11 @@ export function bodyLines(state: WatchState, width: number, now: number): string
   const today = localDay(now);
   const open = state.todos.filter(isOpen);
   const done = state.todos.filter((todo) => !isOpen(todo));
-  const forYou = open.filter(isForYou);
-  const rest = open.filter((todo) => !isForYou(todo));
+  const forYou = open.filter((todo) => isForYou(todo, today));
+  const later = open
+    .filter((todo) => isLater(todo, today))
+    .sort((a, b) => (a.when! < b.when! ? -1 : a.when! > b.when! ? 1 : 0));
+  const rest = open.filter((todo) => !isForYou(todo, today) && !isLater(todo, today));
   const lines: string[] = [];
   if (forYou.length > 0) {
     lines.push(rule(`waiting for you \u00B7 ${forYou.length}`, width, magenta));
@@ -291,6 +319,11 @@ export function bodyLines(state: WatchState, width: number, now: number): string
   } else {
     for (const todo of rest) lines.push(...todoLines(todo, state, width, now, today));
   }
+  if (later.length > 0) {
+    if (lines.length > 0) lines.push('');
+    lines.push(rule(`later \u00B7 ${later.length}`, width));
+    for (const todo of later) lines.push(...todoLines(todo, state, width, now, today));
+  }
 
   if (done.length === 0) {
     if (open.length === 0 && state.notice) {
@@ -309,12 +342,13 @@ export function bodyLines(state: WatchState, width: number, now: number): string
   return lines;
 }
 
-function header(state: WatchState, width: number): string {
+function header(state: WatchState, width: number, now: number): string {
   const todos = state.todos;
   const counts: Piece[] = [];
   if (todos) {
     const openCount = todos.filter(isOpen).length;
-    const forYouCount = todos.filter(isForYou).length;
+    const today = localDay(now);
+    const forYouCount = todos.filter((todo) => isForYou(todo, today)).length;
     const doneCount = todos.length - openCount;
     counts.push({ text: `${openCount} open`, paint: dim });
     if (forYouCount > 0) counts.push({ text: ` \u00B7 ${forYouCount} for you`, paint: magenta });
@@ -405,15 +439,15 @@ export function renderFrame(state: WatchState, size: Size, now: number): Frame {
 
   let lines: string[];
   if (rows === 1) lines = [status];
-  else if (rows === 2) lines = [header(state, columns), status];
-  else lines = [header(state, columns), dim('\u2500'.repeat(columns)), ...visible, status];
+  else if (rows === 2) lines = [header(state, columns, now), status];
+  else lines = [header(state, columns, now), dim('\u2500'.repeat(columns)), ...visible, status];
   return { lines: lines.map((line) => clip(line, columns)), bodyHeight, maxScroll, scroll };
 }
 
 /** One frame for a pipe: header and the full body, no status line and no height limit. */
 export function renderPlain(state: WatchState, width: number, now: number): string {
   const lines = [
-    header(state, width),
+    header(state, width, now),
     dim('\u2500'.repeat(width)),
     ...bodyLines(state, width, now),
   ];

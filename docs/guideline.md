@@ -601,6 +601,12 @@ in the header; `now` is the agent's current step (`▶`, bold). Tags compare cas
 ignore U+FE0F. The crown wins when both are set; done todos ignore them; neither
 is printed in the tag line. This is the contract the `life:agent-plan` skill writes against.
 
+Put off (`isLater()`): an open todo whose `when` is after today leaves the *waiting for you* block,
+the header count, the tab title and the Rex status, and is listed under *later*, soonest first. On
+the day it returns by itself. `now` is never put off; 👑 + `now` + a later day is. `when` comes with
+every todo list (`TodoItem.when`, both backends); an older server does not send it, and then nothing
+is ever *later* — the server has to be updated together with the CLI.
+
 Colours: the todo's *name* carries its state, not only the icon (`nameColor()` in `view.ts`).
 
 | State | Icon | Name |
@@ -608,6 +614,7 @@ Colours: the todo's *name* carries its state, not only the icon (`nameColor()` i
 | Waits for the owner | magenta `!` | bold white |
 | In progress (`now`) | yellow `▶` | bold yellow |
 | To do | cyan `○` | cyan |
+| Put off: When after today | gray `!` / `○` | gray, the day (`◷ Wed 2026-12-30`) in white |
 | Done / cancelled | green `✓` / gray `✗` | dim |
 
 Cyan text in the body means "to do", so tags are gray and the per-project rules are bold white. In

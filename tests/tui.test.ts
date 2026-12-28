@@ -380,6 +380,84 @@ describe('now and you tags', () => {
   });
 });
 
+describe('todos put off to a later day', () => {
+  const plain = (s: WatchState, width = 44) => bodyLines(s, width, NOW).map(stripAnsi);
+
+  test('a crown for a later day leaves the waiting block for "later", soonest first', () => {
+    const lines = plain(
+      state({
+        todos: [
+          todo('1', 'Glue the pad', { tags: 'you', when: '2026-12-30', notes: 'Shall I?' }),
+          todo('2', 'Answer now', { tags: 'you' }),
+          todo('3', 'Write the docs'),
+          todo('4', 'Call the shop', { when: '2026-12-24' }),
+          todo('5', 'Parse', { status: 'completed', when: '2026-12-30' }),
+        ],
+      }),
+    );
+    expect(lines[0]).toStartWith('\u2500\u2500 waiting for you \u00B7 1 ');
+    expect(lines.slice(1, 5)).toEqual([' ! Answer now', '', ' \u25CB Write the docs', '']);
+    expect(lines[5]).toStartWith('\u2500\u2500 later \u00B7 2 ');
+    expect(lines.slice(6, 11)).toEqual([
+      ' \u25CB Call the shop',
+      '   \u25F7 Thu 2026-12-24',
+      ' ! Glue the pad',
+      '   \u25F7 Wed 2026-12-30',
+      '',
+    ]);
+    expect(lines[11]).toStartWith('\u2500\u2500 done \u00B7 1 ');
+    expect(lines.at(-1)).toBe(' \u2713 Parse');
+  });
+
+  test('on the day itself, and after it, the crown burns again', () => {
+    for (const when of ['2026-12-23', '2026-12-01', '', undefined]) {
+      const lines = plain(state({ todos: [todo('1', 'Pay', { tags: 'you', when })] }));
+      expect(lines[0]).toStartWith('\u2500\u2500 waiting for you \u00B7 1 ');
+      expect(lines.join('\n')).not.toContain('later');
+    }
+  });
+
+  test('the step in progress is never put off, a crown on it is', () => {
+    const now = plain(state({ todos: [todo('1', 'Run', { tags: 'now', when: '2026-12-30' })] }));
+    expect(now).toEqual([' \u25B6 Run']);
+    const both = plain(
+      state({ todos: [todo('1', 'Ask', { tags: 'now, you', when: '2026-12-30' })] }),
+    );
+    expect(both[0]).toStartWith('\u2500\u2500 later \u00B7 1 ');
+  });
+
+  test('the header does not count it as waiting', () => {
+    const frame = renderFrame(
+      state({ todos: [todo('1', 'A', { tags: 'you', when: '2026-12-30' })] }),
+      { columns: 60, rows: 8 },
+      NOW,
+    );
+    expect(stripAnsi(frame.lines[0]!)).toEndWith('1 open');
+  });
+
+  test('across a folder it names the project and leaves the project block', () => {
+    const lines = plain(
+      state({
+        kind: 'folder',
+        todos: [
+          todo('1', 'Now', { project: 'NAS' }),
+          todo('2', 'Then', { project: 'NAS', when: '2026-12-30' }),
+        ],
+      }),
+    );
+    expect(lines[0]).toStartWith('\u2500\u2500 NAS \u00B7 1 ');
+    expect(lines.at(-1)).toBe('   \u25F7 Wed 2026-12-30  NAS');
+  });
+
+  test('putting a todo off is a change worth a mark', () => {
+    const before = todo('1', 'A', { tags: 'you' });
+    const marks = trackChanges([before], [{ ...before, when: '2026-12-30' }], new Map(), NOW);
+    expect(marks.get('1')?.kind).toBe('changed');
+    // An older server answers without the field: that is not a change.
+    expect(trackChanges([before], [{ ...before, when: '' }], new Map(), NOW).size).toBe(0);
+  });
+});
+
 describe('renderFrame', () => {
   const many = Array.from({ length: 30 }, (_, i) => todo(String(i), `Todo ${i}`));
 
@@ -945,14 +1023,19 @@ const fromB64 = (s: string) => Buffer.from(s, 'base64').toString('utf8');
 
 describe('tab title', () => {
   test('the project, and a call when something waits for you', () => {
-    expect(tabTitle('awesome-things', [todo('1', 'A')])).toBe('\uD83D\uDCCB awesome-things');
+    expect(tabTitle('awesome-things', [todo('1', 'A')], NOW)).toBe('\uD83D\uDCCB awesome-things');
     expect(
-      tabTitle('awesome-things', [
-        todo('1', 'A', { tags: 'you' }),
-        todo('2', 'B', { tags: 'you' }),
-      ]),
+      tabTitle(
+        'awesome-things',
+        [
+          todo('1', 'A', { tags: 'you' }),
+          todo('2', 'B', { tags: 'you' }),
+          todo('3', 'C', { tags: 'you', when: '2026-12-30' }),
+        ],
+        NOW,
+      ),
     ).toBe('\u{1F451} awesome-things \u00B7 2 for you');
-    expect(tabTitle('X', undefined)).toBe('\uD83D\uDCCB X');
+    expect(tabTitle('X', undefined, NOW)).toBe('\uD83D\uDCCB X');
   });
 
   test('OSC 0 with control characters made harmless', () => {
@@ -962,20 +1045,25 @@ describe('tab title', () => {
 
 describe('Rex program status (OSC 7501)', () => {
   test('todos tagged you make the pane blocked with a question', () => {
-    const seq = statusSequence('awesome-things', [
-      todo('1', 'Подписать коммит', { tags: 'you' }),
-      todo('2', 'Pick a logo', { tags: 'you' }),
-      todo('3', 'Working', { tags: 'now' }),
-    ]);
+    const seq = statusSequence(
+      'awesome-things',
+      [
+        todo('1', 'Подписать коммит', { tags: 'you' }),
+        todo('2', 'Pick a logo', { tags: 'you' }),
+        todo('3', 'Working', { tags: 'now' }),
+      ],
+      NOW,
+    );
     expect(seq).toBe(
       `\x1b]7501;state=blocked:kind=question:app=awesome-things:title=${b64('awesome-things')}:msg=${b64('Подписать коммит (+1 more)')}\x1b\\`,
     );
   });
 
   test('nothing waiting clears the record', () => {
-    expect(statusSequence('X', [todo('1', 'A', { tags: 'now' })])).toBe(
-      '\x1b]7501;state=clear\x1b\\',
-    );
+    const clear = '\x1b]7501;state=clear\x1b\\';
+    expect(statusSequence('X', [todo('1', 'A', { tags: 'now' })], NOW)).toBe(clear);
+    const putOff = todo('1', 'A', { tags: 'you', when: '2026-12-24' });
+    expect(statusSequence('X', [putOff], NOW)).toBe(clear);
   });
 
   test('values stay inside the protocol alphabet and limits, never cut mid-character', () => {

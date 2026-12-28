@@ -8,6 +8,7 @@ import type {
 } from '../types.js';
 import { execute, quoteString, tellThings } from '../utils/applescript.js';
 import { cloudOps } from './backend.js';
+import { FORMAT_DATE_HANDLER, fetchWhens, WHEN_OF_ITEM } from './when.js';
 
 /**
  * Todos that sit directly in an area, without a project. There is no
@@ -23,7 +24,8 @@ export async function getAreaTodos(args: GetAreaTodosArgs): Promise<GetAreaTodos
   const cloud = await cloudOps();
   if (cloud) return cloud.getAreaTodos(args);
   const listRef = 'every to do of theList';
-  const script = tellThings(`
+  const script = `${FORMAT_DATE_HANDLER}
+${tellThings(`
 set wantedArea to ${quoteString(args.area_name)}
 set output to {}
 repeat with lName in {"Today", "Upcoming", "Anytime", "Someday", "Inbox"}
@@ -37,6 +39,7 @@ repeat with lName in {"Today", "Upcoming", "Anytime", "Someday", "Inbox"}
       set allNotes to notes of ${listRef}
       set allDueDates to due date of ${listRef}
       set allTags to tag names of ${listRef}
+      ${fetchWhens(listRef)}
       set allAreas to {}
       try
         set allAreas to area of ${listRef}
@@ -88,7 +91,8 @@ repeat with lName in {"Today", "Upcoming", "Anytime", "Someday", "Inbox"}
           set tp to text items of tt
           set AppleScript's text item delimiters to " "
           set tt to tp as string
-          set end of output to (item i of allIds) & tab & (item i of allNames) & tab & (item i of allStatuses as string) & tab & nn & tab & ddStr & tab & tt
+          ${WHEN_OF_ITEM}
+          set end of output to (item i of allIds) & tab & (item i of allNames) & tab & (item i of allStatuses as string) & tab & nn & tab & ddStr & tab & tt & tab & "" & tab & whenStr
         end if
       end repeat
     end if
@@ -99,7 +103,7 @@ set tid to AppleScript's text item delimiters
 set AppleScript's text item delimiters to linefeed
 set outputStr to output as string
 set AppleScript's text item delimiters to tid
-return outputStr`);
+return outputStr`)}`;
 
   const output = await execute(script, { read: true });
   const seen = new Set<string>();

@@ -161,6 +161,7 @@ export function toTodoItem(state: CloudState, t: CloudTask): TodoItem {
     dueDate: formatDay(t.deadline),
     tags: tagNames(state, t),
     project: projectOf(state, t)?.title ?? '',
+    when: formatDay(effectiveDay(t)),
   };
 }
 

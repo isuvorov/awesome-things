@@ -80,3 +80,38 @@ export async function applyWhen(ref: string, todoId: string | undefined, when: s
 
   await execute(tellThings(`${buildDateVar(when, 'whenD')}\nschedule ${ref} for whenD`));
 }
+
+/**
+ * AppleScript handlers cannot live inside a `tell` block, so this one is prepended to
+ * the script. Dates come out as YYYY-MM-DD (plus HH:MM), never the locale's date string.
+ */
+export const FORMAT_DATE_HANDLER = `on fmtDate(d, withTime)
+  if d is missing value then return ""
+  set y to year of d as string
+  set m to month of d as integer
+  if m < 10 then set m to "0" & m
+  set dd to day of d
+  if dd < 10 then set dd to "0" & dd
+  set out to y & "-" & m & "-" & dd
+  if withTime then
+    set hh to (time of d) div 3600
+    if hh < 10 then set hh to "0" & hh
+    set mm to ((time of d) mod 3600) div 60
+    if mm < 10 then set mm to "0" & mm
+    set out to out & " " & hh & ":" & mm
+  end if
+  return out
+end fmtDate`;
+
+/**
+ * Bulk "When" of every todo of `listRef` into `allWhens`, for scripts that carry the handler
+ * above. In a `try`, like areas and projects: a list that refuses it still has to be listed.
+ */
+export const fetchWhens = (listRef: string) => `set allWhens to {}
+try
+  set allWhens to activation date of ${listRef}
+end try`;
+
+/** `whenStr` of item `i`; '' for an undated todo or when the bulk fetch came back short. */
+export const WHEN_OF_ITEM = `set whenStr to ""
+if i is less than or equal to (count of allWhens) then set whenStr to my fmtDate(item i of allWhens, false)`;

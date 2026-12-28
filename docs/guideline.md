@@ -686,6 +686,10 @@ GitHub Actions runs on **macOS** (required for AppleScript):
 2. Install deps, build, test
 
 ### Release (on push to main)
+Runs on `macos-15-intel`: arm64 macOS runners run out of capacity, and GitHub drops a job nobody picked up
+in 15 minutes — no release, no error in the code. Do not push while a release runs: semantic-release skips a
+commit that is behind `main`.
+
 1. Setup Bun + Node.js LTS
 2. Build, test, semantic-release (npm + GitHub release)
 

@@ -1,3 +1,11 @@
+# [1.18.0](https://github.com/isuvorov/awesome-things/compare/v1.17.0...v1.18.0) (2026-12-28)
+
+
+### Features
+
+* **cli:** colour todo names in watch by state and keep yellow in the status line for the first load only ([f197f8c](https://github.com/isuvorov/awesome-things/commit/f197f8c24a134281a4bbad469c963a1dd50580ca))
+* **cli:** show todos put off to a later day in their own watch block, return when in every todo list ([7e8406e](https://github.com/isuvorov/awesome-things/commit/7e8406ef99f6e5ea78e67093595971ba6a1c3696))
+
 # [1.17.0](https://github.com/isuvorov/awesome-things/compare/v1.16.0...v1.17.0) (2026-12-27)
 
 

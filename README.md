@@ -249,9 +249,9 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 ── later · 1 ─────────────────────────────────
  ! Approve the invoice                        ← 👑 put off: its When is Wednesday
    ◷ Wed 2026-12-30
-── done · 1 ──────────────────────────────────
-▍✓ Parse the keys                             ← just ticked off
-● 3s ago      r refresh  c done  n notes  q quit
+
+ 1 done hidden · press c
+              r refresh  c done  n notes  q quit
 ```
 
 **Next to an agent:** connect the agent to Things3 over MCP (see above), tell it to keep its plan
@@ -284,7 +284,7 @@ the tag line, since the icon already says it; once a todo is done they mean noth
 |---|---|
 | `r` / `F5` / `Enter` | Refresh now |
 | `↑` `↓` / `j` `k`, `PgUp` `PgDn` / `Space` `b`, `g` `G` | Scroll |
-| `c` | Show / hide completed todos (`--no-done` starts hidden) |
+| `c` | Show / hide completed todos (hidden at first, `--done` starts with them shown) |
 | `n` | Show / hide the first line of notes (`--notes` starts shown) |
 | `q` / `Ctrl+C` | Quit |
 
@@ -313,8 +313,9 @@ gray is put off, dim is done.
 
 Keys work on a Russian layout too (`к` refreshes, `й` quits). A todo that was just added, completed or
 edited gets a coloured bar on the left for 30 seconds; overdue deadlines are red, today's
-yellow. Fetches never overlap, and a failed one keeps the last list on screen with the error in the
-status line. Piped (`things watch | cat`) it prints one frame and exits.
+yellow. Fetches never overlap, and a failed one keeps the last list on screen with a red `✗` and the
+error in the bottom row until the next success. While all is well that row says nothing. Piped
+(`things watch | cat`) it prints one frame, completed todos included, and exits.
 
 With `AWESOME_THINGS_MCP_URL` set (`https://things.example.com/mcp`, token in
 `AWESOME_THINGS_MCP_TOKEN`) it reads from that server — the one your agents already use. If that

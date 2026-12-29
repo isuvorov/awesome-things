@@ -33,7 +33,6 @@ import {
 } from '../src/tui/terminal.js';
 import { clip, hyperlink, stripEscapes, textWidth, truncate, wrap } from '../src/tui/text.js';
 import {
-  ago,
   bodyLines,
   localDay,
   renderFrame,
@@ -216,13 +215,6 @@ describe('parseKeys', () => {
 // ── view ────────────────────────────────────────────────────────
 
 describe('helpers', () => {
-  test('ago', () => {
-    expect(ago(0)).toBe('just now');
-    expect(ago(12_000)).toBe('12s ago');
-    expect(ago(180_000)).toBe('3m ago');
-    expect(ago(7_200_000)).toBe('2h ago');
-  });
-
   test('localDay', () => {
     expect(localDay(NOW)).toBe('2026-12-23');
   });
@@ -483,45 +475,43 @@ describe('renderFrame', () => {
     const lines = frame.lines.map(stripAnsi);
     expect(lines[0]).toStartWith('\u25B8 Agent');
     expect(lines[0]).toEndWith('1 open \u00B7 1 done');
-    expect(lines.at(-1)).toStartWith('\u25CF 3s ago');
-    expect(lines.at(-1)).toEndWith('r refresh  c done  n notes  q quit');
+    // All is well: only the keys, no clock and no light.
+    expect(lines.at(-1)!.trim()).toBe('r refresh  c done  n notes  q quit');
   });
 
-  test('scrolling is clamped and shown in the status line', () => {
+  test('scrolling is clamped and not counted in the status line', () => {
     const frame = renderFrame(state({ todos: many, scroll: 999 }), { columns: 40, rows: 10 }, NOW);
     expect(frame.bodyHeight).toBe(7);
     expect(frame.maxScroll).toBe(23);
     expect(frame.scroll).toBe(23);
     expect(stripAnsi(frame.lines[2]!)).toBe(' \u25CB Todo 23');
-    expect(stripAnsi(frame.lines.at(-1)!)).toContain('\u219123');
-
-    const top = renderFrame(state({ todos: many }), { columns: 40, rows: 10 }, NOW);
-    expect(stripAnsi(top.lines.at(-1)!)).toContain('\u219323');
+    expect(stripAnsi(frame.lines.at(-1)!).trim()).toBe('r refresh  c done  n notes  q quit');
   });
 
   test('loading, errors and manual mode in the status line', () => {
     const status = (s: Partial<WatchState>) =>
       stripAnsi(renderFrame(state(s), { columns: 80, rows: 5 }, NOW).lines.at(-1)!);
-    expect(status({ loading: true })).toStartWith('\u27F3 updating');
+    // A routine refresh is not news; an error stays while the next try is on its way.
+    expect(status({ loading: true }).trim()).toBe('r refresh  c done  n notes  q quit');
+    expect(status({ loading: true, error: 'HTTP 500' })).toStartWith('\u2717 HTTP 500');
     expect(status({ loading: true, updatedAt: undefined })).toStartWith('\u27F3 loading');
     expect(status({ error: 'HTTP 500' })).toStartWith('\u2717 HTTP 500');
-    expect(status({ intervalMs: 0 })).toContain('manual');
+    expect(status({ intervalMs: 0 })).toStartWith('manual');
   });
 
-  test('only the first load is yellow, a routine refresh is dim', () => {
+  test('only the first load is yellow', () => {
     const status = (s: Partial<WatchState>) =>
       renderFrame(state({ loading: true, ...s }), { columns: 80, rows: 5 }, NOW).lines.at(-1)!;
     expect(status({ updatedAt: undefined })).toStartWith('\x1b[33m\u27F3 loading');
-    expect(status({})).toStartWith('\x1b[2m\u27F3 updating');
     expect(status({})).not.toContain('\x1b[33m');
   });
 
   test('a narrow pane drops hints before it drops the status', () => {
-    const status = stripAnsi(renderFrame(state(), { columns: 22, rows: 5 }, NOW).lines.at(-1)!);
-    expect(status).toStartWith('\u25CF 3s ago');
-    expect(status).toEndWith('r \u21BB  q quit');
-    const tiny = stripAnsi(renderFrame(state(), { columns: 9, rows: 5 }, NOW).lines.at(-1)!);
-    expect(tiny).toBe('\u25CF 3s ago');
+    const last = (columns: number) =>
+      stripAnsi(renderFrame(state({ error: 'down' }), { columns, rows: 5 }, NOW).lines.at(-1)!);
+    expect(last(22)).toStartWith('\u2717 down');
+    expect(last(22)).toEndWith('r \u21BB  q quit');
+    expect(last(9)).toBe('\u2717 down');
   });
 
   test('tiny terminals still get a frame', () => {
@@ -792,10 +782,14 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 describe('runWatch', () => {
   test('without a terminal it prints one frame and returns', async () => {
     const term = fakeTerminal(40, 12, false);
-    const source = fakeSource([[todo('1', 'Piped')]]);
+    const source = fakeSource([
+      [todo('1', 'Piped'), todo('2', 'Shipped', { status: 'completed' })],
+    ]);
     await runWatch(source, { intervalMs: 5000, stdin: term.stdin, stdout: term.stdout });
     expect(source.calls).toBe(1);
     expect(stripAnsi(term.output())).toContain('\u25CB Piped');
+    // Nobody can press `c` in a pipe: completed todos are printed.
+    expect(stripAnsi(term.output())).toContain('\u2713 Shipped');
     expect(term.output()).not.toContain('\x1b[?1049h');
   });
 
@@ -825,6 +819,10 @@ describe('runWatch', () => {
     // Only changed rows are repainted — the untouched first todo is not written again.
     expect(stripAnsi(term.output())).not.toContain('First');
 
+    term.clear();
+    // Completed todos start hidden, `c` brings them back.
+    term.press('c');
+    expect(stripAnsi(term.output())).toContain('\u2500\u2500 done \u00B7 1 ');
     term.clear();
     term.press('c');
     expect(stripAnsi(term.output())).toContain('1 done hidden');

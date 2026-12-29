@@ -634,8 +634,8 @@ yargs(hideBin(process.argv))
         })
         .option('done', {
           type: 'boolean',
-          default: true,
-          describe: 'Show completed todos (--no-done to start with them hidden; c toggles)',
+          describe:
+            'Show completed todos (hidden by default, c toggles; a pipe shows them unless --no-done)',
         })
         .option('notes', {
           type: 'boolean',

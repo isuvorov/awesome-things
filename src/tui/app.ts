@@ -35,7 +35,7 @@ export const LEAVE = '\x1b[?7h\x1b[?25h\x1b[?1049l';
 /** Synchronized output: terminals that know it paint a frame at once, the rest ignore it. */
 const SYNC_START = '\x1b[?2026h';
 const SYNC_END = '\x1b[?2026l';
-/** The status line says "12s ago" — it has to move even when no fetch is due. */
+/** Change marks fade and a new day starts between fetches — the screen has to follow. */
 const TICK_MS = 1000;
 
 export function initialState(source: WatchSource, options: WatchOptions): WatchState {
@@ -44,7 +44,7 @@ export function initialState(source: WatchSource, options: WatchOptions): WatchS
     kind: source.kind,
     loading: true,
     intervalMs: options.intervalMs,
-    showDone: options.showDone ?? true,
+    showDone: options.showDone ?? false,
     showNotes: options.showNotes ?? false,
     scroll: 0,
     marks: new Map(),
@@ -67,6 +67,8 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
 
   state.links = false;
   if (!stdin.isTTY || !stdout.isTTY) {
+    // A pipe has no `c` to bring them back: a script gets the whole list.
+    state.showDone = options.showDone ?? true;
     state.todos = await source.fetch();
     state.title = source.title;
     state.kind = source.kind;

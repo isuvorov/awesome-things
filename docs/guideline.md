@@ -570,14 +570,16 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 | Rule | Why |
 |------|-----|
 | Fetches never overlap — the next one is scheduled when the previous one *ends* | A slow AppleScript call stretches the cycle instead of stacking `osascript` processes |
-| A failed fetch keeps the last list, the error goes to the status line | A server restart or a busy Things3 must not blank the pane |
+| A failed fetch keeps the last list, the error goes to the status line and stays until a fetch succeeds | A server restart or a busy Things3 must not blank the pane |
+| The status line is empty while all is well: no clock, no scroll counter, no "updating…" | The owner needs to know only when it broke; a hung server becomes an error after `HTTP_TIMEOUT_MS` |
+| Completed todos start hidden (`c`, `--done`), a pipe prints them | The view answers "what is being done" and "what waits for me"; a script has no `c` |
 | `--tag X` filters any source; alone it reads Anytime, so `--tag 👑` spans every project | The owner's one pane for everything that waits for them, without a list-by-tag op |
 | No arguments → `findFolderProjects(cwd, gitRoot)`: open projects bound (`path:`) to cwd or below → else the nearest bound folder above, up to the root → else named like the repo folder in *AI Space* | One project per *work*: a life manager has many projects on one folder and shows them all; a work folder shows its own; a subfolder of a one-project repo still finds it |
 | Several projects → kind `folder`: todos keep their project, the view draws a rule per project, 👑 stay on top with the project named; the project list is re-read every 6th fetch | New works show up within ~30s without listing every project of the account every 5s |
 | A folder without a project shows a notice (not an error) and is looked up on every refresh; a failed fetch forgets the id | The pane can be opened before the agent creates the project, and follows it if it is replaced |
 | A project is resolved by name once, then fetched by the id that came back | No second lookup per refresh, and renaming the project does not break the view |
 | `view.ts` is pure (state + size + now → lines) | Every frame is asserted on in `tests/tui.test.ts`; `app.ts` only paints |
-| Only changed rows are repainted, inside synchronized output (`?2026`) | No flicker on the 1s status tick; terminals without `?2026` ignore it |
+| Only changed rows are repainted, inside synchronized output (`?2026`) | No flicker on the 1s tick (fading marks, a new day); terminals without `?2026` ignore it |
 | Autowrap is off while the view runs | A line exactly as wide as the pane must not scroll the screen |
 | Links are OSC 8 (`hyperlink()` in `text.ts`): todo → `things:///show?id=`, title → project / area (`show?query=`) / list, notes → `findUrls()` | Cmd+click needs no mouse mode, so text selection keeps working; `show` needs no URL-scheme token |
 | `clip()` skips OSC as well as CSI and closes a link it cut | An unclosed OSC 8 turns every following row into the same link |
@@ -618,7 +620,7 @@ Colours: the todo's *name* carries its state, not only the icon (`nameColor()` i
 | Done / cancelled | green `✓` / gray `✗` | dim |
 
 Cyan text in the body means "to do", so tags are gray and the per-project rules are bold white. In
-the status line only the first `loading…` is yellow; the `updating…` of every refresh is dim.
+the status line the first `loading…` is yellow and an error is red.
 
 Marks: a todo added, completed/cancelled, reopened or edited since the previous fetch gets a
 coloured bar for `MARK_MS` (30s). The first load marks nothing. Keys are mapped on both QWERTY and

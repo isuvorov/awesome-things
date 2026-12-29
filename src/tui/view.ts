@@ -142,15 +142,6 @@ export function localDay(now: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** `just now`, `12s ago`, `3m ago`, `2h ago`. */
-export function ago(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 1) return 'just now';
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  return `${Math.floor(s / 3600)}h ago`;
-}
-
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** `Wed 2026-12-30` — a day is put off to is remembered as "Wednesday", not as a number. */
@@ -365,30 +356,17 @@ function header(state: WatchState, width: number, now: number): string {
   return `${lead}${paintTitle(title)}${' '.repeat(Math.max(0, gap))}${paintPieces(counts)}`;
 }
 
-function footer(state: WatchState, width: number, now: number, above: number, below: number) {
+/**
+ * The bottom row: keys on the right, and on the left nothing while all is well — no clock, no
+ * scroll counter, no light. It speaks up only when there is nothing to look at yet, or when the
+ * last fetch failed; that stays until one succeeds, so a retry does not hide it.
+ */
+function footer(state: WatchState, width: number) {
   const status: Piece[] = [];
-  if (state.loading) {
-    // Yellow only while there is nothing to look at yet: a refresh every few seconds is routine.
-    status.push(
-      state.updatedAt
-        ? { text: '\u27F3 updating\u2026', paint: dim }
-        : { text: '\u27F3 loading\u2026', paint: yellow },
-    );
-  } else if (state.error) {
-    status.push({ text: `\u2717 ${state.error}`, paint: red });
-  } else if (state.updatedAt !== undefined) {
-    status.push(
-      { text: '\u25CF', paint: green },
-      { text: ` ${ago(now - state.updatedAt)}`, paint: dim },
-    );
-  }
-  if (state.intervalMs === 0) status.push({ text: ' \u00B7 manual', paint: dim });
-  if (above > 0 || below > 0) {
-    const arrows = [above > 0 ? `\u2191${above}` : '', below > 0 ? `\u2193${below}` : '']
-      .filter(Boolean)
-      .join(' ');
-    status.push({ text: ` \u00B7 ${arrows}`, paint: dim });
-  }
+  if (state.error) status.push({ text: `\u2717 ${state.error}`, paint: red });
+  else if (state.updatedAt === undefined && state.loading) {
+    status.push({ text: '\u27F3 loading\u2026', paint: yellow });
+  } else if (state.intervalMs === 0) status.push({ text: 'manual', paint: dim });
 
   const statusWidth = piecesWidth(status);
   const hintSets: Piece[][] = [
@@ -428,14 +406,7 @@ export function renderFrame(state: WatchState, size: Size, now: number): Frame {
   const scroll = Math.min(Math.max(0, state.scroll), maxScroll);
   const visible = body.slice(scroll, scroll + bodyHeight);
   while (visible.length < bodyHeight) visible.push('');
-  const below = Math.max(0, body.length - scroll - bodyHeight);
-  const status = footer(
-    state,
-    columns,
-    now,
-    bodyHeight > 0 ? scroll : 0,
-    bodyHeight > 0 ? below : 0,
-  );
+  const status = footer(state, columns);
 
   let lines: string[];
   if (rows === 1) lines = [status];

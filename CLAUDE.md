@@ -314,7 +314,9 @@ src/
   — change it in all three or none
 - **Fetches never overlap**: the next one is scheduled when the previous one ends (`setTimeout`
   chain, never `setInterval`), and `r` during a fetch is a no-op
-- **A failed fetch keeps the last list on screen**; the error goes to the status line
+- **A failed fetch keeps the last list on screen**; the error goes to the status line, which is
+  otherwise empty on purpose — the owner asked for no clock, no counters and no light while all is well.
+  Completed todos start hidden (`c` / `--done`); a pipe prints them
 - **`view.ts` stays pure** — all layout lives there and is asserted on in `tests/tui.test.ts`;
   `app.ts` only paints. Widths come from `text.ts` (the bin runs on Node, no `Bun.stringWidth`)
 - Every line is cut with `clip()` to the pane width; autowrap is off while the view runs.

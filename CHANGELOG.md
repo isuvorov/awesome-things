@@ -1,3 +1,10 @@
+# [1.21.0](https://github.com/isuvorov/awesome-things/compare/v1.20.0...v1.21.0) (2026-12-29)
+
+
+### Features
+
+* **watch:** keep a completed todo on screen for an hour and drop the older ones until c ([4a99546](https://github.com/isuvorov/awesome-things/commit/4a99546aeed20b2c1b369670cf8ae1447824e13d))
+
 # [1.20.0](https://github.com/isuvorov/awesome-things/compare/v1.19.0...v1.20.0) (2026-12-29)
 
 

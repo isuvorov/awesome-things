@@ -424,6 +424,30 @@ describe('todos put off to a later day', () => {
     }
   });
 
+  test('a todo in Today gets a sun, except in the Today list itself', () => {
+    const todos = [
+      todo('1', 'Order the disk', { tags: 'you', when: '2026-12-23' }),
+      todo('2', 'Left from yesterday', { when: '2026-12-22' }),
+      todo('3', 'Any day', { when: '' }),
+      todo('4', 'Tomorrow', { when: '2026-12-24' }),
+      todo('5', 'Over', { status: 'completed', when: '2026-12-23' }),
+    ];
+    const lines = plain(state({ todos }));
+    expect(lines).toContain(' ! \u2600 Order the disk');
+    expect(lines).toContain(' \u25CB \u2600 Left from yesterday');
+    expect(lines).toContain(' \u25CB Any day');
+    expect(lines).toContain(' \u25CB Tomorrow');
+    expect(lines).toContain(' \u2713 Over');
+    expect(plain(state({ kind: 'list', title: 'Today', todos })).join('\n')).not.toContain(
+      '\u2600',
+    );
+    // The sun takes two columns of the first line only, the rest hangs under it as before.
+    expect(plain(state({ todos: todos.slice(0, 1) }), 14).slice(1, 3)).toEqual([
+      ' ! \u2600 Order the',
+      '   disk',
+    ]);
+  });
+
   test('the step in progress is never put off, a crown on it is', () => {
     const now = plain(state({ todos: [todo('1', 'Run', { tags: 'now', when: '2026-12-30' })] }));
     expect(now).toEqual([' \u25B6 Run']);

@@ -235,11 +235,12 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 ```
 
 ```
-▸ My Project       4 open · 1 for you · 1 done
+▸ My Project       5 open · 2 for you · 1 done
 ──────────────────────────────────────────────
-── waiting for you · 1 ───────────────────────
+── waiting for you · 2 ───────────────────────
  ! Pick the logo variant                      ← tagged 👑: the owner's move
    A — the tray, B — the star; answer in chat ← its note, always shown
+ ! ☀ Order the disk                           ← it is in your Today
  
  ▶ Render the frame without flicker           ← tagged #now: what the agent does
    ⚑ 2026-12-20
@@ -277,7 +278,8 @@ to a *waiting for you* block at the very top, with the first line of its notes, 
 counts it. Filter Things3 by the 👑 tag, or run `things watch --tag 👑`, and you see everything
 every agent waits for, across all projects (`you` still works as the old spelling).
 Not today? Give the todo a *When*: until that day it sits in the *later* block — out of *waiting for
-you*, the counter and the tab title — and on the day it comes back by itself.
+you*, the counter and the tab title — and on the day it comes back by itself. An open todo that is in
+your Today has a `☀` in front of its name.
 **`#now`** — the step the agent is on, drawn with `▶`. Both match in any case and disappear from
 the tag line, since the icon already says it; once a todo is done they mean nothing.
 

@@ -100,6 +100,10 @@ export const isNow = (todo: TodoItem) => isOpen(todo) && !isCrowned(todo) && has
 export const isLater = (todo: TodoItem, today: string) =>
   isOpen(todo) && !isNow(todo) && (todo.when ?? '') > today;
 
+/** Open and in Things' Today: its "When" has come. */
+export const isInToday = (todo: TodoItem, today: string) =>
+  isOpen(todo) && !!todo.when && todo.when <= today;
+
 /** Open and waiting for the owner now. */
 export const isForYou = (todo: TodoItem, today: string) =>
   isOpen(todo) && isCrowned(todo) && !isLater(todo, today);
@@ -114,6 +118,9 @@ export function urlLabel(url: string): string {
   const web = /^https?:\/\/(?:www\.)?(.*?)\/?$/i.exec(url);
   return web ? web[1]! : url;
 }
+
+/** In front of the name of a todo that is in Today, where Things3 draws its star. */
+const SUN = '\u2600';
 
 /** Columns left of a todo's name: change mark, status icon, space. Wrapped lines indent as much. */
 const INDENT = 3;
@@ -246,9 +253,14 @@ function todoLines(
   // Cmd+click on the icon or the name opens the todo in Things3.
   const toThings: Paint = state.links ? (text) => hyperlink(thingsUrl(todo.id), text) : plain;
 
-  const lines = wrap(todo.name || '(untitled)', room).map(
-    (line, i) => (i === 0 ? `${gutter}${toThings(icon)} ` : pad) + toThings(paintName(line)),
-  );
+  // The Today list itself needs no suns: every row would have one.
+  const sun = isInToday(todo, today) && !(state.kind === 'list' && state.title === 'Today');
+  const name = todo.name || '(untitled)';
+  const lines = wrap(sun ? `${SUN} ${name}` : name, room).map((line, i) => {
+    if (i > 0) return pad + toThings(paintName(line));
+    const text = sun ? yellow(SUN) + paintName(line.slice(SUN.length)) : paintName(line);
+    return `${gutter}${toThings(icon)} ${toThings(text)}`;
+  });
 
   const meta: Piece[] = [];
   if (later) meta.push({ text: `\u25F7 ${dayLabel(todo.when!)}`, paint: plain });

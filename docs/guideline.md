@@ -609,6 +609,9 @@ the day it returns by itself. `now` is never put off; 👑 + `now` + a later day
 every todo list (`TodoItem.when`, both backends); an older server does not send it, and then nothing
 is ever *later* — the server has to be updated together with the CLI.
 
+In Today (`isInToday()`): an open todo whose `when` is today or earlier gets a yellow `☀` before its
+name, where Things3 draws its star. The Today list itself shows none: every row would have one.
+
 Colours: the todo's *name* carries its state, not only the icon (`nameColor()` in `view.ts`).
 
 | State | Icon | Name |

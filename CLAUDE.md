@@ -300,7 +300,9 @@ src/
   `now` = the agent's current step → `▶`. Renaming either breaks every agent prompt using them
 - **A When after today = put off** (`isLater()`): the todo, 👑 included, goes to the *later* block and
   out of the header count, tab title and Rex status until that day. Needs `when` in the lists, so the
-  server `watch` reads from must be updated too (mercury: version in `axxxdev/devops-things3`)
+  server `watch` reads from must be updated too (mercury: version in `axxxdev/devops-things3`).
+  A When of today or earlier = in Today (`isInToday()`): a yellow `☀` before the name, none in the
+  Today list itself
 - **A todo's name is coloured by its state** (`nameColor()`): 👑 bold white, `now` bold yellow, to do
   cyan, put off gray, done dim. No other cyan text in the body, and no yellow for a routine `updating…` — only the
   first `loading…` is yellow

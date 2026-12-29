@@ -1,3 +1,10 @@
+# [1.19.0](https://github.com/isuvorov/awesome-things/compare/v1.18.0...v1.19.0) (2026-12-29)
+
+
+### Features
+
+* **watch:** name the first todo that waits for you in the tab title ([3e8be34](https://github.com/isuvorov/awesome-things/commit/3e8be340fc070a2950b587ac6bfd6a4ebacee9b6))
+
 # [1.18.0](https://github.com/isuvorov/awesome-things/compare/v1.17.0...v1.18.0) (2026-12-28)
 
 

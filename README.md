@@ -250,7 +250,8 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
  ! Approve the invoice                        ← 👑 put off: its When is Wednesday
    ◷ Wed 2026-12-30
 
- 1 done hidden · press c
+── done in the last hour · 1 ─────────────────
+▍✓ Parse the keys                             ← just ticked off, gone in an hour
               r refresh  c done  n notes  q quit
 ```
 
@@ -284,7 +285,7 @@ the tag line, since the icon already says it; once a todo is done they mean noth
 |---|---|
 | `r` / `F5` / `Enter` | Refresh now |
 | `↑` `↓` / `j` `k`, `PgUp` `PgDn` / `Space` `b`, `g` `G` | Scroll |
-| `c` | Show / hide completed todos (hidden at first, `--done` starts with them shown) |
+| `c` | Show every completed todo / only those of the last hour (`--done` starts with all) |
 | `n` | Show / hide the first line of notes (`--notes` starts shown) |
 | `q` / `Ctrl+C` | Quit |
 

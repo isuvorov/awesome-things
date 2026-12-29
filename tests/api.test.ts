@@ -655,6 +655,9 @@ describe('getProjectTodos', () => {
     const script = executeCalls.at(-1)!;
     expect(script).toStartWith('on fmtDate(d, withTime)');
     expect(script).toContain('set allWhens to activation date of every to do of project id "pid2"');
+    expect(script).toContain(
+      'set allClosed to completion date of every to do of project id "pid2"',
+    );
   });
 
   test('filters by status', async () => {

@@ -239,12 +239,27 @@ describe('bodyLines', () => {
     expect(lines[4]).toBe(' \u2717 Dropped');
   });
 
-  test('hidden done todos leave a count behind', () => {
-    const lines = plain(
-      state({ showDone: false, todos: [todo('1', 'Done', { status: 'completed' })] }),
-    );
-    expect(lines).toContain(' nothing open');
-    expect(lines.at(-1)).toContain('1 done hidden');
+  test('only what was done in the last hour stays, newest first', () => {
+    const ago = (minutes: number) => ({
+      status: 'completed',
+      completedAt: new Date(NOW - minutes * 60_000).toISOString(),
+    });
+    const todos = [
+      todo('1', 'Open one'),
+      todo('2', 'Half an hour ago', ago(30)),
+      todo('3', 'Just now', ago(0)),
+      todo('4', 'Too old', ago(60)),
+      todo('5', 'Older server', { status: 'completed' }),
+    ];
+    expect(plain(state({ showDone: false, todos })).slice(1)).toEqual([
+      '',
+      expect.stringMatching(/^\u2500\u2500 done in the last hour \u00B7 2 /),
+      ' \u2713 Just now',
+      ' \u2713 Half an hour ago',
+    ]);
+    // Nothing fresh: not a word about the rest, the header counts them.
+    expect(plain(state({ showDone: false, todos: todos.slice(3) }))).toEqual([' nothing open']);
+    expect(plain(state({ showDone: true, todos })).join('\n')).toContain('Too old');
   });
 
   test('empty and not yet loaded', () => {
@@ -825,7 +840,7 @@ describe('runWatch', () => {
     expect(stripAnsi(term.output())).toContain('\u2500\u2500 done \u00B7 1 ');
     term.clear();
     term.press('c');
-    expect(stripAnsi(term.output())).toContain('1 done hidden');
+    expect(stripAnsi(term.output())).not.toContain('Shipped');
 
     term.press('q');
     await done;

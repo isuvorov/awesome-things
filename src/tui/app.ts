@@ -35,7 +35,7 @@ export const LEAVE = '\x1b[?7h\x1b[?25h\x1b[?1049l';
 /** Synchronized output: terminals that know it paint a frame at once, the rest ignore it. */
 const SYNC_START = '\x1b[?2026h';
 const SYNC_END = '\x1b[?2026l';
-/** Change marks fade and a new day starts between fetches — the screen has to follow. */
+/** Marks fade, done todos age out, a new day starts — between fetches too; the screen follows. */
 const TICK_MS = 1000;
 
 export function initialState(source: WatchSource, options: WatchOptions): WatchState {

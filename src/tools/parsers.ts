@@ -10,6 +10,12 @@ function decodeNotes(raw: string): string {
   }
 }
 
+/** `YYYY-MM-DD HH:MM` in this Mac's time zone (AppleScript) → the `completedAt` instant. */
+function closedAt(local: string | undefined): { completedAt?: string } {
+  const at = local ? new Date(local.replace(' ', 'T')) : undefined;
+  return at && !Number.isNaN(at.getTime()) ? { completedAt: at.toISOString() } : {};
+}
+
 /** One todo per line, fields separated by tabs — see parseProjectLines. */
 export function parseTodoLines(output: string): TodoItem[] {
   if (!output.trim()) return [];
@@ -27,6 +33,7 @@ export function parseTodoLines(output: string): TodoItem[] {
         tags: parts[5] || '',
         project: parts[6] || '',
         when: parts[7] || '',
+        ...closedAt(parts[8]),
       };
     });
 }
@@ -85,8 +92,8 @@ export function parseSearchLines(output: string): SearchResultItem[] {
 export function parseTodoColumns(output: string): TodoItem[] {
   if (!output.trim()) return [];
   const lines = output.split('\n');
-  // Pad to 8 lines — trailing empty lines may be stripped by trim()
-  while (lines.length < 8) lines.push('');
+  // Pad to 9 lines — trailing empty lines may be stripped by trim()
+  while (lines.length < 9) lines.push('');
   const ids = lines[0].split('\t');
   const names = lines[1].split('\t');
   const statuses = lines[2].split('\t');
@@ -95,6 +102,7 @@ export function parseTodoColumns(output: string): TodoItem[] {
   const tags = lines[5].split('\t');
   const projects = lines[6].split('\t');
   const whens = lines[7].split('\t');
+  const closed = lines[8].split('\t');
   const count = ids.length;
   const todos: TodoItem[] = [];
   for (let i = 0; i < count; i++) {
@@ -107,6 +115,7 @@ export function parseTodoColumns(output: string): TodoItem[] {
       tags: tags[i] || '',
       project: projects[i] || '',
       when: whens[i] || '',
+      ...closedAt(closed[i]),
     });
   }
   return todos;

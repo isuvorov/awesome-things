@@ -635,7 +635,7 @@ yargs(hideBin(process.argv))
         .option('done', {
           type: 'boolean',
           describe:
-            'Show completed todos (hidden by default, c toggles; a pipe shows them unless --no-done)',
+            'Show every completed todo, not only those of the last hour (c toggles; a pipe shows all unless --no-done)',
         })
         .option('notes', {
           type: 'boolean',

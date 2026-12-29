@@ -62,6 +62,25 @@ describe('parseTodoLines', () => {
   });
 });
 
+describe('completion time', () => {
+  // AppleScript prints this Mac's local time; the todo carries an instant.
+  const at = new Date(2026, 11, 29, 9, 25).toISOString();
+
+  test('both formats turn it into an instant, an open todo has none', () => {
+    const line = (name: string, closed: string) =>
+      ['id', name, 'completed', '', '', '', '', '', closed].join('\t');
+    const [done, open] = parseTodoLines(`${line('A', '2026-12-29 09:25')}\n${line('B', '')}`);
+    expect(done!.completedAt).toBe(at);
+    expect(open).not.toHaveProperty('completedAt');
+
+    const [a, b] = parseTodoColumns(
+      '1\t2\nA\tB\nopen\tcompleted\n\t\n\t\n\t\n\t\n\t\n\t2026-12-29 09:25',
+    );
+    expect(a).not.toHaveProperty('completedAt');
+    expect(b!.completedAt).toBe(at);
+  });
+});
+
 describe('parseTodoColumns', () => {
   test('the eighth line is the When day', () => {
     const [a, b] = parseTodoColumns('1\t2\nA\tB\nopen\topen\n\t\n\t\n\t\n\t\n\t2026-12-30');

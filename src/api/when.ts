@@ -115,3 +115,12 @@ end try`;
 /** `whenStr` of item `i`; '' for an undated todo or when the bulk fetch came back short. */
 export const WHEN_OF_ITEM = `set whenStr to ""
 if i is less than or equal to (count of allWhens) then set whenStr to my fmtDate(item i of allWhens, false)`;
+
+/** The same for the completion date: `allClosed`, then `closedStr` of item `i` with the time. */
+export const fetchClosed = (listRef: string) => `set allClosed to {}
+try
+  set allClosed to completion date of ${listRef}
+end try`;
+
+export const CLOSED_OF_ITEM = `set closedStr to ""
+if i is less than or equal to (count of allClosed) then set closedStr to my fmtDate(item i of allClosed, true)`;

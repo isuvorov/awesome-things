@@ -33,7 +33,14 @@ import { cloudOps } from './backend.js';
 import { runBatch } from './batch.js';
 import { NotFoundError } from './errors.js';
 import { applyChecklist } from './url-scheme.js';
-import { applyWhen, FORMAT_DATE_HANDLER, fetchWhens, WHEN_OF_ITEM } from './when.js';
+import {
+  applyWhen,
+  CLOSED_OF_ITEM,
+  FORMAT_DATE_HANDLER,
+  fetchClosed,
+  fetchWhens,
+  WHEN_OF_ITEM,
+} from './when.js';
 
 /**
  * Things3 refuses `set due date to missing value` with -1700 ("Can't make missing
@@ -148,6 +155,7 @@ set allNotes to notes of ${listRef}
 set allDueDates to due date of ${listRef}
 set allTags to tag names of ${listRef}
 ${fetchWhens(listRef)}
+${fetchClosed(listRef)}
 set allProjects to {}
 try
   set allProjects to project of ${listRef}
@@ -157,6 +165,7 @@ set safeNotes to {}
 set safeProjects to {}
 set safeTags to {}
 set safeWhens to {}
+set safeClosed to {}
 repeat with i from 1 to todoCount
   set dd to item i of allDueDates
   if dd is missing value then
@@ -199,6 +208,8 @@ repeat with i from 1 to todoCount
   set end of safeProjects to projName
   ${WHEN_OF_ITEM}
   set end of safeWhens to whenStr
+  ${CLOSED_OF_ITEM}
+  set end of safeClosed to closedStr
 end repeat
 set tid to AppleScript's text item delimiters
 set AppleScript's text item delimiters to "\t"
@@ -210,8 +221,9 @@ set dateLine to safeDates as string
 set tagLine to safeTags as string
 set projLine to safeProjects as string
 set whenLine to safeWhens as string
+set closedLine to safeClosed as string
 set AppleScript's text item delimiters to tid
-return idLine & "\n" & nameLine & "\n" & statusLine & "\n" & noteLine & "\n" & dateLine & "\n" & tagLine & "\n" & projLine & "\n" & whenLine`)}`;
+return idLine & "\n" & nameLine & "\n" & statusLine & "\n" & noteLine & "\n" & dateLine & "\n" & tagLine & "\n" & projLine & "\n" & whenLine & "\n" & closedLine`)}`;
 
   const output = await execute(script, { read: true });
   const todos = parseTodoColumns(output);

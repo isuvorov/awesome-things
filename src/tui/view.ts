@@ -33,6 +33,7 @@ export interface WatchState {
   updatedAt?: number;
   /** 0 means refresh only on `r`. */
   intervalMs: number;
+  /** Every completed todo; false leaves the ones of the last hour (`DONE_FRESH_MS`). */
   showDone: boolean;
   showNotes: boolean;
   /** First body line on screen. */
@@ -140,6 +141,15 @@ export function localDay(now: number): string {
   const d = new Date(now);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** How long a completed todo stays on screen by itself: long enough to notice, not a logbook. */
+export const DONE_FRESH_MS = 3_600_000;
+
+/** Completed within the last hour, newest first. An older server sends no time: not fresh. */
+export function freshlyDone(done: TodoItem[], now: number): TodoItem[] {
+  const at = (todo: TodoItem) => Date.parse(todo.completedAt ?? '');
+  return done.filter((todo) => now - at(todo) < DONE_FRESH_MS).sort((a, b) => at(b) - at(a));
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -322,14 +332,14 @@ export function bodyLines(state: WatchState, width: number, now: number): string
     } else if (open.length === 0) lines.push(dim(' no todos'));
     return lines;
   }
-  if (!state.showDone) {
-    if (open.length === 0) lines.push(dim(' nothing open'));
-    lines.push('', dim(` ${done.length} done hidden \u00B7 press c`));
-    return lines;
-  }
-  if (open.length > 0) lines.push('');
-  lines.push(rule(`done \u00B7 ${done.length}`, width));
-  for (const todo of done) lines.push(...todoLines(todo, state, width, now, today));
+  // Older ones go without a word: the header still counts them, `c` brings them back.
+  const shown = state.showDone ? done : freshlyDone(done, now);
+  if (open.length === 0 && !state.showDone) lines.push(dim(' nothing open'));
+  if (shown.length === 0) return lines;
+  if (lines.length > 0) lines.push('');
+  const title = state.showDone ? 'done' : 'done in the last hour';
+  lines.push(rule(`${title} \u00B7 ${shown.length}`, width));
+  for (const todo of shown) lines.push(...todoLines(todo, state, width, now, today));
   return lines;
 }
 

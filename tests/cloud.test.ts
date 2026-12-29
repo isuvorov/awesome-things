@@ -415,6 +415,12 @@ describe('cloud reads', () => {
     expect(names(await ops.listTodos({ list: 'upcoming' }))).toEqual(['Upcoming thing']);
     expect(names(await ops.listTodos({ list: 'someday' }))).toEqual(['Someday thing']);
     expect(names(await ops.listTodos({ list: 'logbook' }))).toEqual(['Done thing']);
+    // Closed todos say when, so `watch` can keep the fresh ones; open ones carry no field at all.
+    const [done] = (await ops.listTodos({ list: 'logbook' })).todos;
+    expect(Math.abs(Date.now() - Date.parse(done?.completedAt ?? ''))).toBeLessThan(60_000);
+    for (const t of (await ops.listTodos({ list: 'today' })).todos) {
+      expect('completedAt' in t).toBe(false);
+    }
     const anytime = names(await ops.listTodos({ list: 'anytime' }));
     expect(anytime).toContain('Anytime thing');
     expect(anytime).toContain('Today thing');

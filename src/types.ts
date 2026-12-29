@@ -26,6 +26,11 @@ export interface TodoItem {
    * the future means the todo is put off until then. Missing only when an older server answers.
    */
   when?: string;
+  /**
+   * When it was ticked off or cancelled, ISO 8601 in UTC — an instant, because the server's clock
+   * can sit in another time zone. Only on closed todos; missing when an older server answers.
+   */
+  completedAt?: string;
 }
 
 export interface SearchResultItem {

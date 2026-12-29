@@ -8,7 +8,13 @@ import type {
 } from '../types.js';
 import { execute, quoteString, tellThings } from '../utils/applescript.js';
 import { cloudOps } from './backend.js';
-import { FORMAT_DATE_HANDLER, fetchWhens, WHEN_OF_ITEM } from './when.js';
+import {
+  CLOSED_OF_ITEM,
+  FORMAT_DATE_HANDLER,
+  fetchClosed,
+  fetchWhens,
+  WHEN_OF_ITEM,
+} from './when.js';
 
 /**
  * Todos that sit directly in an area, without a project. There is no
@@ -40,6 +46,7 @@ repeat with lName in {"Today", "Upcoming", "Anytime", "Someday", "Inbox"}
       set allDueDates to due date of ${listRef}
       set allTags to tag names of ${listRef}
       ${fetchWhens(listRef)}
+      ${fetchClosed(listRef)}
       set allAreas to {}
       try
         set allAreas to area of ${listRef}
@@ -92,7 +99,8 @@ repeat with lName in {"Today", "Upcoming", "Anytime", "Someday", "Inbox"}
           set AppleScript's text item delimiters to " "
           set tt to tp as string
           ${WHEN_OF_ITEM}
-          set end of output to (item i of allIds) & tab & (item i of allNames) & tab & (item i of allStatuses as string) & tab & nn & tab & ddStr & tab & tt & tab & "" & tab & whenStr
+          ${CLOSED_OF_ITEM}
+          set end of output to (item i of allIds) & tab & (item i of allNames) & tab & (item i of allStatuses as string) & tab & nn & tab & ddStr & tab & tt & tab & "" & tab & whenStr & tab & closedStr
         end if
       end repeat
     end if

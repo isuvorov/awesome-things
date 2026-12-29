@@ -162,6 +162,9 @@ export function toTodoItem(state: CloudState, t: CloudTask): TodoItem {
     tags: tagNames(state, t),
     project: projectOf(state, t)?.title ?? '',
     when: formatDay(effectiveDay(t)),
+    ...(t.status !== 0 && t.completed
+      ? { completedAt: new Date(t.completed * 1000).toISOString() }
+      : {}),
   };
 }
 

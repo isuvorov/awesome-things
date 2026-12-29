@@ -1,3 +1,10 @@
+## [1.22.1](https://github.com/isuvorov/awesome-things/compare/v1.22.0...v1.22.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **watch:** mark the owner's todos with a crown instead of an exclamation mark that opens the shell mode when pasted into Claude Code ([1bcb99c](https://github.com/isuvorov/awesome-things/commit/1bcb99c706db18c53184bc46ba8cd52677e77c60))
+
 # [1.22.0](https://github.com/isuvorov/awesome-things/compare/v1.21.0...v1.22.0) (2026-12-29)
 
 

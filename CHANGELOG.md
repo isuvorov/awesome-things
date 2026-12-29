@@ -1,3 +1,10 @@
+# [1.20.0](https://github.com/isuvorov/awesome-things/compare/v1.19.0...v1.20.0) (2026-12-29)
+
+
+### Features
+
+* **watch:** keep the status line empty while all is well and hide completed todos until c ([32cc187](https://github.com/isuvorov/awesome-things/commit/32cc187278bc520f22f3610a4e76e0b39852b8e7))
+
 # [1.19.0](https://github.com/isuvorov/awesome-things/compare/v1.18.0...v1.19.0) (2026-12-29)
 
 

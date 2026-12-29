@@ -616,10 +616,10 @@ Colours: the todo's *name* carries its state, not only the icon (`nameColor()` i
 
 | State | Icon | Name |
 |---|---|---|
-| Waits for the owner | magenta `!` | bold white |
+| Waits for the owner | magenta `♛` | bold white |
 | In progress (`now`) | yellow `▶` | bold yellow |
 | To do | cyan `○` | cyan |
-| Put off: When after today | gray `!` / `○` | gray, the day (`◷ Wed 2026-12-30`) in white |
+| Put off: When after today | gray `♛` / `○` | gray, the day (`◷ Wed 2026-12-30`) in white |
 | Done / cancelled | green `✓` / gray `✗` | dim |
 
 Cyan text in the body means "to do", so tags are gray and the per-project rules are bold white. In

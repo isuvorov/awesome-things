@@ -327,7 +327,7 @@ describe('now and you tags', () => {
       }),
     );
     expect(lines[0]).toStartWith('\u2500\u2500 waiting for you \u00B7 1 ');
-    expect(lines[1]).toBe(' ! Sign and push');
+    expect(lines[1]).toBe(' \u265B Sign and push');
     expect(lines[2]).toBe('   #git');
     expect(lines[3]).toBe('   git rebase -f -S origin/main');
     expect(lines[4]).toBe('');
@@ -358,7 +358,7 @@ describe('now and you tags', () => {
 
   test('tags match in any case, and you wins over now', () => {
     const lines = plain(state({ todos: [todo('1', 'Both', { tags: 'NOW, You' })] }));
-    expect(lines[1]).toBe(' ! Both');
+    expect(lines[1]).toBe(' \u265B Both');
     expect(lines).toHaveLength(2);
   });
 
@@ -403,12 +403,12 @@ describe('todos put off to a later day', () => {
       }),
     );
     expect(lines[0]).toStartWith('\u2500\u2500 waiting for you \u00B7 1 ');
-    expect(lines.slice(1, 5)).toEqual([' ! Answer now', '', ' \u25CB Write the docs', '']);
+    expect(lines.slice(1, 5)).toEqual([' \u265B Answer now', '', ' \u25CB Write the docs', '']);
     expect(lines[5]).toStartWith('\u2500\u2500 later \u00B7 2 ');
     expect(lines.slice(6, 11)).toEqual([
       ' \u25CB Call the shop',
       '   \u25F7 Thu 2026-12-24',
-      ' ! Glue the pad',
+      ' \u265B Glue the pad',
       '   \u25F7 Wed 2026-12-30',
       '',
     ]);
@@ -433,7 +433,7 @@ describe('todos put off to a later day', () => {
       todo('5', 'Over', { status: 'completed', when: '2026-12-23' }),
     ];
     const lines = plain(state({ todos }));
-    expect(lines).toContain(' ! \u2600 Order the disk');
+    expect(lines).toContain(' \u265B \u2600 Order the disk');
     expect(lines).toContain(' \u25CB \u2600 Left from yesterday');
     expect(lines).toContain(' \u25CB Any day');
     expect(lines).toContain(' \u25CB Tomorrow');
@@ -443,7 +443,7 @@ describe('todos put off to a later day', () => {
     );
     // The sun takes two columns of the first line only, the rest hangs under it as before.
     expect(plain(state({ todos: todos.slice(0, 1) }), 14).slice(1, 3)).toEqual([
-      ' ! \u2600 Order the',
+      ' \u265B \u2600 Order the',
       '   disk',
     ]);
   });
@@ -1387,8 +1387,8 @@ describe('the crown tag', () => {
       NOW,
     ).map(stripAnsi);
     expect(lines[0]).toStartWith('\u2500\u2500 waiting for you \u00B7 3 ');
-    expect(lines).toContain(' ! Crowned');
-    expect(lines).toContain(' ! Old style');
+    expect(lines).toContain(' \u265B Crowned');
+    expect(lines).toContain(' \u265B Old style');
     expect(lines).toContain('   #git');
     expect(lines.join('\n')).not.toContain('#\u{1F451}');
   });
@@ -1481,7 +1481,7 @@ describe('a folder with several works', () => {
       NOW,
     ).map(stripAnsi);
     expect(lines[0]).toStartWith('\u2500\u2500 waiting for you \u00B7 1 ');
-    expect(lines[1]).toBe(' ! Pick a price');
+    expect(lines[1]).toBe(' \u265B Pick a price');
     expect(lines[2]).toBe('   Распродажа');
     expect(lines[4]).toStartWith('\u2500\u2500 Распродажа \u00B7 1 ');
     expect(lines[5]).toBe(' \u25CB Post the stool');

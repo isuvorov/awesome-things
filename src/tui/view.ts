@@ -122,6 +122,9 @@ export function urlLabel(url: string): string {
 /** In front of the name of a todo that is in Today, where Things3 draws its star. */
 const SUN = '\u2600';
 
+/** The owner's move. Not `!`: a line copied into Claude Code would open its shell mode. One column wide. */
+const CROWN = '\u265B';
+
 /** Columns left of a todo's name: change mark, status icon, space. Wrapped lines indent as much. */
 const INDENT = 3;
 
@@ -243,9 +246,9 @@ function todoLines(
       : todo.status === 'canceled'
         ? gray('\u2717')
         : later
-          ? gray(isCrowned(todo) ? '!' : '\u25CB')
+          ? gray(isCrowned(todo) ? CROWN : '\u25CB')
           : forYou
-            ? magenta('!')
+            ? magenta(CROWN)
             : current
               ? yellow('\u25B6')
               : cyan('\u25CB');

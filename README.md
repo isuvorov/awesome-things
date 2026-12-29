@@ -238,9 +238,9 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 ▸ My Project       5 open · 2 for you · 1 done
 ──────────────────────────────────────────────
 ── waiting for you · 2 ───────────────────────
- ! Pick the logo variant                      ← tagged 👑: the owner's move
+ ♛ Pick the logo variant                      ← tagged 👑: the owner's move
    A — the tray, B — the star; answer in chat ← its note, always shown
- ! ☀ Order the disk                           ← it is in your Today
+ ♛ ☀ Order the disk                           ← it is in your Today
  
  ▶ Render the frame without flicker           ← tagged #now: what the agent does
    ⚑ 2026-12-20
@@ -248,7 +248,7 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
    ↗ github.com/me/repo/pull/7                ← a link from its notes, Cmd+click
  
 ── later · 1 ─────────────────────────────────
- ! Approve the invoice                        ← 👑 put off: its When is Wednesday
+ ♛ Approve the invoice                        ← 👑 put off: its When is Wednesday
    ◷ Wed 2026-12-30
 
 ── done in the last hour · 1 ─────────────────

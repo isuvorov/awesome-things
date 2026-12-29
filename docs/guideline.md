@@ -152,7 +152,7 @@ ANSI-free lines. Client disconnects (`isClientAbort()`) are logged as expected n
 
 ```bash
 # Build
-bun run build              # Build for production (schema + tsdown -> lib/)
+bun run build              # Build for production (schema + tsdown -> lib-next/, swapped into lib/)
 bun run build:schema       # Regenerate config.schema.json from the zod schema
 bun run build:icon         # Regenerate assets/AppIcon.icns from docs/logo.png
 bun run dev                # Watch mode (tsdown)

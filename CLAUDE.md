@@ -42,7 +42,10 @@ The user already runs a server. Use it instead of starting one:
 The user's `awesome-things` / `things` binary and the launchd daemon both run **this repo's
 `lib/cli.js`** (linked, not the npm release). A change that is only in `src/` does not exist for
 the user: run `bun run build` right after `bun run test` passes, before handing anything over —
-never leave it for the user. Building is not starting a server and is always safe.
+never leave it for the user. Building is not starting a server and is always safe: it goes to
+`lib-next/` and `scripts/swap-lib.ts` renames it into place, so nobody ever finds `lib/` half-written.
+Never point tsdown at `lib/` directly — it empties the folder first, and a `plan` window was refused
+in that second.
 
 ### Verify against the real Things3 through that server
 Agent bash has no Apple Events access: `osascript` dies with -2741 and the Things3 dictionary never
@@ -77,7 +80,7 @@ about Things3 behaviour. Use scratch objects (`__mvp-check-*`) and delete them a
 
 ## Main Commands
 ```bash
-bun run build       # Build the project (schema + tsdown -> lib/)
+bun run build       # Build the project (schema + tsdown -> lib-next/, then swapped into lib/)
 bun run build:schema  # Regenerate config.schema.json from src/settings/schema.ts
 bun run build:icon  # Regenerate assets/AppIcon.icns (launcher icon) from docs/logo.png
 bun run test        # Run lint + types + unit tests + size-limit

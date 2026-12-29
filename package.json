@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build:tsdown": "        tsdown",
-    "build:tsdown:release": "tsdown --out-dir lib",
+    "build:tsdown:release": "tsdown --out-dir lib-next && bun run scripts/swap-lib.ts",
     "build": "               bun run build:schema && bun run build:tsdown:release",
     "build:schema": "        bun run scripts/config-schema.ts",
     "build:icon": "          bun run scripts/app-icon.ts",

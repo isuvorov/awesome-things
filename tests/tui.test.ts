@@ -1034,8 +1034,24 @@ describe('tab title', () => {
         ],
         NOW,
       ),
-    ).toBe('\u{1F451} awesome-things \u00B7 2 for you');
+    ).toBe('\u{1F451} awesome-things \u00B7 2 for you: A');
     expect(tabTitle('X', undefined, NOW)).toBe('\uD83D\uDCCB X');
+  });
+
+  test('names the first todo that waits today, not one put off or done', () => {
+    expect(
+      tabTitle(
+        'X',
+        [
+          todo('1', 'Working', { tags: 'now' }),
+          todo('2', 'Put off', { tags: 'you', when: '2026-12-30' }),
+          todo('3', 'Залить скиллы', { tags: '\u{1F451}' }),
+        ],
+        NOW,
+      ),
+    ).toBe('\u{1F451} X \u00B7 1 for you: Залить скиллы');
+    const long = tabTitle('X', [todo('1', 'ж'.repeat(300), { tags: 'you' })], NOW);
+    expect(long).toBe(`\u{1F451} X \u00B7 1 for you: ${'ж'.repeat(59)}\u2026`);
   });
 
   test('OSC 0 with control characters made harmless', () => {
@@ -1099,7 +1115,7 @@ describe('runWatch and the tab', () => {
     term.clear();
     term.press('r');
     await tick();
-    expect(term.output()).toContain(titleSequence('\u{1F451} Agent \u00B7 1 for you'));
+    expect(term.output()).toContain(titleSequence('\u{1F451} Agent \u00B7 1 for you: Sign it'));
     expect(term.output()).toContain('state=blocked:kind=question');
 
     term.clear();

@@ -293,8 +293,8 @@ Things3, the title opens the project, and every link in a todo's notes gets its 
 line — a PR, a doc, an `obsidian://` note. `--no-links` turns them off for a terminal that prints
 them as junk; a pipe never gets them.
 
-**The tab names itself:** `📋 My Project`, and `👑 My Project · 1 for you` while a 👑 todo waits —
-visible in a tab you are not looking at. In [Rex](https://www.superlogical.com/rex) the same 👑
+**The tab names itself:** `📋 My Project`, and `👑 My Project · 1 for you: Pick a logo` (the first one by
+name) while a 👑 todo waits — visible in a tab you are not looking at. In [Rex](https://www.superlogical.com/rex) the same 👑
 todos also go out through its Program Status Protocol, so Rex marks the tab and the session picker
 as *blocked* until they are done. The old title comes back on exit; `--no-title` leaves the tab
 alone. (No terminal has an escape sequence for a tab *icon* — Claude Code's `✳` is a character in

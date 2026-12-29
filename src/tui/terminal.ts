@@ -1,10 +1,11 @@
 import type { TodoItem } from '../types.js';
+import { truncate } from './text.js';
 import { isForYou, localDay, YOU_TAG } from './view.js';
 
 /**
  * What `watch` tells the terminal about itself, beyond the screen: the tab title, and — for
  * terminals that speak it — whether something waits for the owner. A tab you are not looking
- * at still says "👑 awesome-things · 1 for you".
+ * at still says "👑 awesome-things · 1 for you: Pick a logo".
  *
  * There is no escape sequence for a tab *icon* in any terminal: Claude Code's ✳ / ◐ are
  * characters in the title, and Rex draws its own symbols from the program status below.
@@ -15,6 +16,9 @@ export const PUSH_TITLE = '\x1b[22;0t';
 export const POP_TITLE = '\x1b[23;0t';
 
 const APP = 'awesome-things';
+
+/** Columns of a todo's name in the title: a tab shows less, and an endless OSC may be dropped. */
+const TITLE_TODO_WIDTH = 60;
 
 /** Rex's limits for decoded free-text values; a report over them is dropped whole. */
 const STATUS_TITLE_BYTES = 192;
@@ -29,10 +33,15 @@ function waitingAt(todos: TodoItem[] | undefined, now: number): TodoItem[] {
   return todos?.filter((todo) => isForYou(todo, today)) ?? [];
 }
 
-/** `📋 awesome-things`, or `👑 awesome-things · 2 for you` while todos wait for the owner. */
+/**
+ * `📋 awesome-things`, or `👑 awesome-things · 2 for you: Pick a logo` while todos wait for the
+ * owner — the first one by name, the same one that is on top of the view.
+ */
 export function tabTitle(title: string, todos: TodoItem[] | undefined, now: number): string {
-  const waiting = waitingAt(todos, now).length;
-  return waiting > 0 ? `${YOU_TAG} ${title} \u00B7 ${waiting} for you` : `\uD83D\uDCCB ${title}`;
+  const waiting = waitingAt(todos, now);
+  if (waiting.length === 0) return `\uD83D\uDCCB ${title}`;
+  const first = truncate(waiting[0]!.name, TITLE_TODO_WIDTH);
+  return `${YOU_TAG} ${title} \u00B7 ${waiting.length} for you: ${first}`;
 }
 
 /** OSC 0 — tab and window title at once. A control character would end it early. */

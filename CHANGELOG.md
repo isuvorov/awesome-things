@@ -1,3 +1,10 @@
+# [1.22.0](https://github.com/isuvorov/awesome-things/compare/v1.21.0...v1.22.0) (2026-12-29)
+
+
+### Features
+
+* **watch:** put a sun in front of a todo that is in Today ([4ff12a7](https://github.com/isuvorov/awesome-things/commit/4ff12a75dd78ee5363198614f9d89cc47bc9d75e))
+
 # [1.21.0](https://github.com/isuvorov/awesome-things/compare/v1.20.0...v1.21.0) (2026-12-29)
 
 

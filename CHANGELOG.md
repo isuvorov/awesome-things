@@ -1,3 +1,10 @@
+# [1.25.0](https://github.com/isuvorov/awesome-things/compare/v1.24.0...v1.25.0) (2026-12-30)
+
+
+### Features
+
+* **watch:** reload the program in its pane with Ctrl+R, so an open pane picks up a new version ([f646f3c](https://github.com/isuvorov/awesome-things/commit/f646f3c2c23a3bfc2f2056f77276e7b6a8474ce5))
+
 # [1.24.0](https://github.com/isuvorov/awesome-things/compare/v1.23.0...v1.24.0) (2026-12-30)
 
 

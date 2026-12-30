@@ -253,7 +253,7 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 
 ── done in the last hour · 1 ─────────────────
 ▍✓ Parse the keys                             ← just ticked off, gone in an hour
-              r refresh  c done  n notes  q quit
+   r refresh  ^R reload  c done  n notes  q quit
 ```
 
 **Next to an agent:** connect the agent to Things3 over MCP (see above), tell it to keep its plan
@@ -289,6 +289,7 @@ the tag line, since the icon already says it; once a todo is done they mean noth
 | Key | |
 |---|---|
 | `r` / `F5` / `Enter` | Refresh now |
+| `Ctrl+R` | Reload the program itself in the same pane — after an update, a rebuild or an edit of `config.json` |
 | `↑` `↓` / `j` `k`, `PgUp` `PgDn` / `Space` `b`, `g` `G` | Scroll |
 | `c` | Show every completed todo / only those of the last hour (`--done` starts with all) |
 | `n` | Show / hide the first line of notes (`--notes` starts shown) |

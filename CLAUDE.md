@@ -159,6 +159,7 @@ src/
 │   ├── terminal.ts       # Tab title (OSC 0, push/pop) and Rex program status (OSC 7501)
 │   ├── folder.ts         # The project of the current folder: git root → `path:` line → folder name
 │   ├── keys.ts           # Raw stdin → actions (QWERTY + Russian layout)
+│   ├── restart.ts        # Ctrl+R: the same command anew in the same pane, from the files on disk
 │   └── text.ts           # Terminal column widths, truncate, wrap, ANSI-aware clip
 ├── tools/                # Output helpers (formatters, parsers, info, completion)
 └── utils/                # applescript, read-gate, auth, create-server, mcp-server, openapi, tunnel
@@ -320,6 +321,10 @@ src/
 - **The rule under the header names the folder `watch` runs in** (`headerRule()`), projects only:
   dim when the title is that folder's name, bright when not. It costs no row — the owner's pane is
   about 12 rows high; a long path loses its start, never the folder name
+- **Ctrl+R restarts the program in its pane** (`restart.ts`, `process.execve`, same pid): a pane lives for
+  days while `lib/` is rebuilt. It drops the variables the config file set, or the new process would
+  never see an edit of the file. Import it before the view starts: by then a new build may have
+  removed the old chunks. Cmd+R never arrives — Rex has it for *Refresh Sessions*
 - **Fetches never overlap**: the next one is scheduled when the previous one ends (`setTimeout`
   chain, never `setInterval`), and `r` during a fetch is a no-op
 - **A failed fetch keeps the last list on screen**; the error goes to the status line, which is

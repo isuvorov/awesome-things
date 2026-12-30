@@ -677,6 +677,8 @@ yargs(hideBin(process.argv))
         }
         const { createSource, resolveEndpoint } = await import('./tui/source.js');
         const { runWatch } = await import('./tui/app.js');
+        // Loaded now: by the time Ctrl+R is pressed a new build may have replaced this file.
+        const { restart } = await import('./tui/restart.js');
         // Only the local default needs the installed agent's port and token.
         const mcpUrl = process.env.AWESOME_THINGS_MCP_URL;
         const local = !argv.direct && !argv.server && (argv.server !== undefined || !mcpUrl);
@@ -685,7 +687,7 @@ yargs(hideBin(process.argv))
               .then((ops) => ops.installedServer())
               .catch(() => undefined)
           : undefined;
-        const { readUserConfig } = await import('./settings/load.js');
+        const { loadUserConfig, readUserConfig } = await import('./settings/load.js');
         const endpoint = resolveEndpoint({
           direct: argv.direct,
           server: argv.server,
@@ -711,7 +713,7 @@ yargs(hideBin(process.argv))
           tag: argv.tag,
           ...endpoint,
         });
-        await runWatch(source, {
+        const end = await runWatch(source, {
           intervalMs: seconds * 1000,
           showDone: argv.done,
           showNotes: argv.notes,
@@ -719,6 +721,7 @@ yargs(hideBin(process.argv))
           title: argv.title,
           folder: tildify(process.cwd()),
         });
+        if (end === 'restart') restart(loadUserConfig().keys);
         process.exit(0);
       } catch (err) {
         console.error('Error:', errorMessage(err));

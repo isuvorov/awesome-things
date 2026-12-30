@@ -13,6 +13,7 @@ import {
 } from '../src/tui/folder.js';
 import { parseKeys } from '../src/tui/keys.js';
 import { liveMark, MARK_MS, type Marks, trackChanges } from '../src/tui/marks.js';
+import { restartCommand, restartEnv } from '../src/tui/restart.js';
 import {
   createSource,
   httpReader,
@@ -194,6 +195,7 @@ describe('parseKeys', () => {
     expect(parseKeys('q')).toEqual(['quit']);
     expect(parseKeys('\x03')).toEqual(['quit']);
     expect(parseKeys('\x1b[15~')).toEqual(['refresh']);
+    expect(parseKeys('\x12')).toEqual(['restart']);
   });
 
   test('arrows in both cursor modes, paging, home and end', () => {
@@ -516,7 +518,7 @@ describe('renderFrame', () => {
     expect(lines[0]).toStartWith('\u25B8 Agent');
     expect(lines[0]).toEndWith('1 open \u00B7 1 done');
     // All is well: only the keys, no clock and no light.
-    expect(lines.at(-1)!.trim()).toBe('r refresh  c done  n notes  q quit');
+    expect(lines.at(-1)!.trim()).toBe('r refresh  ^R reload  c done  n notes  q quit');
   });
 
   test('scrolling is clamped and not counted in the status line', () => {
@@ -532,7 +534,7 @@ describe('renderFrame', () => {
     const status = (s: Partial<WatchState>) =>
       stripAnsi(renderFrame(state(s), { columns: 80, rows: 5 }, NOW).lines.at(-1)!);
     // A routine refresh is not news; an error stays while the next try is on its way.
-    expect(status({ loading: true }).trim()).toBe('r refresh  c done  n notes  q quit');
+    expect(status({ loading: true }).trim()).toBe('r refresh  ^R reload  c done  n notes  q quit');
     expect(status({ loading: true, error: 'HTTP 500' })).toStartWith('\u2717 HTTP 500');
     expect(status({ loading: true, updatedAt: undefined })).toStartWith('\u27F3 loading');
     expect(status({ error: 'HTTP 500' })).toStartWith('\u2717 HTTP 500');
@@ -978,6 +980,52 @@ describe('runWatch', () => {
     expect(stripAnsi(term.output())).toContain('Late answer');
     term.press('q');
     await done;
+  });
+});
+
+// ── restart ─────────────────────────────────────────────────────
+
+describe('Ctrl+R', () => {
+  test('leaves the view as q does, but asks for a restart', async () => {
+    for (const [key, end] of [
+      ['\x12', 'restart'],
+      ['q', 'quit'],
+    ] as const) {
+      const term = fakeTerminal();
+      const done = runWatch(fakeSource([[todo('1', 'A')]]), {
+        intervalMs: 0,
+        stdin: term.stdin,
+        stdout: term.stdout,
+        signals: [],
+      });
+      await tick();
+      term.press(key);
+      expect(await done).toBe(end);
+      expect(term.isRaw()).toBe(false);
+      expect(term.output().endsWith(LEAVE + restoreSequence())).toBe(true);
+    }
+  });
+
+  const started = {
+    argv0: '/opt/homebrew/bin/node',
+    execPath: '/opt/homebrew/Cellar/node/26.0.0/bin/node',
+    execArgv: ['--no-warnings'],
+    argv: ['/opt/homebrew/Cellar/node/26.0.0/bin/node', '/x/lib/cli.js', 'watch', 'My Project'],
+  };
+
+  test('runs the same command, by the path of node that survives an upgrade', () => {
+    expect(restartCommand(started, () => true)).toEqual({
+      file: '/opt/homebrew/bin/node',
+      args: ['--no-warnings', '/x/lib/cli.js', 'watch', 'My Project'],
+    });
+    expect(restartCommand({ ...started, argv0: 'node' }, () => true).file).toBe(started.execPath);
+    expect(() => restartCommand(started, () => false)).toThrow('open the pane anew');
+  });
+
+  test('forgets what the config file put into the environment', () => {
+    expect(
+      restartEnv({ HOME: '/me', AWESOME_THINGS_TOKEN: 'old' }, ['AWESOME_THINGS_TOKEN']),
+    ).toEqual({ HOME: '/me' });
   });
 });
 

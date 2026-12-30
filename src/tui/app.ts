@@ -31,6 +31,9 @@ export interface WatchOptions {
   title?: boolean;
 }
 
+/** How the view was left: `restart` asks the caller to start the program anew in this pane. */
+export type WatchEnd = 'quit' | 'restart';
+
 /** Alternate screen, hidden cursor, no autowrap — the last column must not scroll the screen. */
 const ENTER = '\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J';
 export const LEAVE = '\x1b[?7h\x1b[?25h\x1b[?1049l';
@@ -61,7 +64,7 @@ export function initialState(source: WatchSource, options: WatchOptions): WatchS
  *
  * Without a terminal on both ends (a pipe, a redirect) it prints one frame and returns.
  */
-export async function runWatch(source: WatchSource, options: WatchOptions): Promise<void> {
+export async function runWatch(source: WatchSource, options: WatchOptions): Promise<WatchEnd> {
   const stdin = options.stdin ?? process.stdin;
   const stdout = options.stdout ?? process.stdout;
   const now = options.now ?? Date.now;
@@ -80,12 +83,12 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
     state.updatedAt = now();
     const text = renderPlain(state, stdout.columns || 80, now());
     stdout.write(`${useColor ? text : stripAnsi(text)}\n`);
-    return;
+    return 'quit';
   }
 
   state.links = options.links ?? true;
   const announce = options.title ?? true;
-  return new Promise<void>((resolve, reject) => {
+  return new Promise<WatchEnd>((resolve, reject) => {
     let closed = false;
     let told = '';
     let fetching = false;
@@ -163,6 +166,9 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
         case 'quit':
           close();
           return;
+        case 'restart':
+          close('restart');
+          return;
         case 'refresh':
           kick();
           return;
@@ -228,10 +234,10 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
       stdout.write(LEAVE + (announce ? restoreSequence() : ''));
     }
 
-    function close() {
+    function close(end: WatchEnd = 'quit') {
       if (closed) return;
       teardown();
-      resolve();
+      resolve(end);
     }
 
     function fail(err: unknown) {

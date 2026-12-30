@@ -423,6 +423,18 @@ function footer(state: WatchState, width: number) {
     [
       { text: 'r', paint: plain },
       { text: ' refresh  ', paint: dim },
+      { text: '^R', paint: plain },
+      { text: ' reload  ', paint: dim },
+      { text: 'c', paint: plain },
+      { text: ' done  ', paint: dim },
+      { text: 'n', paint: plain },
+      { text: ' notes  ', paint: dim },
+      { text: 'q', paint: plain },
+      { text: ' quit', paint: dim },
+    ],
+    [
+      { text: 'r', paint: plain },
+      { text: ' refresh  ', paint: dim },
       { text: 'c', paint: plain },
       { text: ' done  ', paint: dim },
       { text: 'n', paint: plain },

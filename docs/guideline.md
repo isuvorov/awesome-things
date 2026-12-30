@@ -88,6 +88,7 @@ src/
 │   ├── terminal.ts       # tabTitle, titleSequence (OSC 0), statusSequence (Rex OSC 7501), restore
 │   ├── folder.ts         # gitRoot, notePaths, findFolderProject — the project of the current folder
 │   ├── keys.ts           # parseKeys — raw stdin → actions, Russian layout included
+│   ├── restart.ts        # Ctrl+R: restartCommand, restartEnv, restart (execve, else a child process)
 │   └── text.ts           # textWidth, truncate, wrap, clip — terminal columns, emoji, ANSI
 ├── tools/                # Output helpers
 │   ├── completion.ts     # `completion`: zsh/bash Tab-completion script for every bin name
@@ -577,6 +578,7 @@ agent that works through its todos. No TUI library: ANSI sequences on the altern
 | No arguments → `findFolderProjects(cwd, gitRoot)`: open projects bound (`path:`) to cwd or below → else the nearest bound folder above, up to the root → else named like the repo folder in *AI Space* | One project per *work*: a life manager has many projects on one folder and shows them all; a work folder shows its own; a subfolder of a one-project repo still finds it |
 | Several projects → kind `folder`: todos keep their project, the view draws a rule per project, 👑 stay on top with the project named; the project list is re-read every 6th fetch | New works show up within ~30s without listing every project of the account every 5s |
 | The rule under the header carries the folder (`headerRule()`, `shortPath()`), for a project or a folder only: dim when the title is its name, bright when not | A project is named after the work, so the name alone may not say which repo the pane belongs to; in the rule it takes no row |
+| Ctrl+R replaces the process (`restart()`: `execve`, same pid; a child process on Node before 22.15 and Bun) with the command it was started by, minus the variables `config.json` had set | A pane stays open for days while the program is updated; node goes by `argv0`, since `execPath` is a versioned path that `brew upgrade` removes |
 | A folder without a project shows a notice (not an error) and is looked up on every refresh; a failed fetch forgets the id | The pane can be opened before the agent creates the project, and follows it if it is replaced |
 | A project is resolved by name once, then fetched by the id that came back | No second lookup per refresh, and renaming the project does not break the view |
 | `view.ts` is pure (state + size + now → lines) | Every frame is asserted on in `tests/tui.test.ts`; `app.ts` only paints |

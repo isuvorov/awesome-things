@@ -1,6 +1,7 @@
 /** What a key press asks `watch` to do. */
 export type Action =
   | 'quit'
+  | 'restart'
   | 'refresh'
   | 'up'
   | 'down'
@@ -31,7 +32,7 @@ const SEQUENCES: ReadonlyArray<readonly [string, Action]> = [
 ];
 
 /**
- * Single keys. Raw mode turns Ctrl+C into a plain \x03 byte, so it has to be handled here.
+ * Single keys. Raw mode turns Ctrl+C into a plain \x03 byte (Ctrl+R: \x12), so it has to be handled here.
  * The second half is the same keys on a Russian ЙЦУКЕН layout — switching the layout back
  * just to press `r` is not something anyone should have to do.
  */
@@ -40,6 +41,7 @@ const CHARS: Readonly<Record<string, Action>> = {
   Q: 'quit',
   '\x03': 'quit',
   '\x04': 'quit',
+  '\x12': 'restart',
   r: 'refresh',
   R: 'refresh',
   '\r': 'refresh',

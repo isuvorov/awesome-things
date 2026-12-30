@@ -1,3 +1,10 @@
+# [1.24.0](https://github.com/isuvorov/awesome-things/compare/v1.23.0...v1.24.0) (2026-12-30)
+
+
+### Features
+
+* **watch:** name the folder it runs in under the header, brighter when the project is called differently ([8e30d9e](https://github.com/isuvorov/awesome-things/commit/8e30d9e1993873291dee29e93191568dc7a31014))
+
 # [1.23.0](https://github.com/isuvorov/awesome-things/compare/v1.22.1...v1.23.0) (2026-12-30)
 
 

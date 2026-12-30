@@ -45,6 +45,8 @@ export interface WatchState {
   titleUrl?: string;
   /** Why the list is empty when that is expected, e.g. a folder without a project yet. */
   notice?: string;
+  /** Where `watch` runs, as shown (`~/projects/x`): a project's name need not say which folder. */
+  folder?: string;
 }
 
 export interface Size {
@@ -381,6 +383,29 @@ function header(state: WatchState, width: number, now: number): string {
   return `${lead}${paintTitle(title)}${' '.repeat(Math.max(0, gap))}${paintPieces(counts)}`;
 }
 
+/** The end of a path is what tells folders apart: `…/work/my-repo`, whole parts only. */
+export function shortPath(path: string, max: number): string {
+  if (textWidth(path) <= max) return path;
+  const parts = path.split('/').filter(Boolean);
+  for (let from = 1; from < parts.length; from++) {
+    const tail = `\u2026/${parts.slice(from).join('/')}`;
+    if (textWidth(tail) <= max) return tail;
+  }
+  return truncate(parts.at(-1) ?? path, max);
+}
+
+/**
+ * The line under the header, with the folder in it — no row of its own. Dim when the title
+ * already names that folder, bright when it does not. An area or a list belongs to no folder.
+ */
+function headerRule(state: WatchState, width: number): string {
+  const room = width - 6;
+  const ofProject = state.kind === 'project' || state.kind === 'folder';
+  if (!state.folder || !ofProject || room < 6) return dim('\u2500'.repeat(width));
+  const named = state.folder.split('/').at(-1) === state.title;
+  return rule(shortPath(state.folder, room), width, dim, named ? dim : plain);
+}
+
 /**
  * The bottom row: keys on the right, and on the left nothing while all is well — no clock, no
  * scroll counter, no light. It speaks up only when there is nothing to look at yet, or when the
@@ -436,7 +461,7 @@ export function renderFrame(state: WatchState, size: Size, now: number): Frame {
   let lines: string[];
   if (rows === 1) lines = [status];
   else if (rows === 2) lines = [header(state, columns, now), status];
-  else lines = [header(state, columns, now), dim('\u2500'.repeat(columns)), ...visible, status];
+  else lines = [header(state, columns, now), headerRule(state, columns), ...visible, status];
   return { lines: lines.map((line) => clip(line, columns)), bodyHeight, maxScroll, scroll };
 }
 
@@ -444,7 +469,7 @@ export function renderFrame(state: WatchState, size: Size, now: number): Frame {
 export function renderPlain(state: WatchState, width: number, now: number): string {
   const lines = [
     header(state, width, now),
-    dim('\u2500'.repeat(width)),
+    headerRule(state, width),
     ...bodyLines(state, width, now),
   ];
   return lines.map((line) => clip(line, width)).join('\n');

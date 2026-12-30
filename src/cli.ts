@@ -701,7 +701,7 @@ yargs(hideBin(process.argv))
           argv.area === undefined &&
           argv.list === undefined &&
           argv.tag === undefined;
-        const { gitRoot } = await import('./tui/folder.js');
+        const { gitRoot, tildify } = await import('./tui/folder.js');
         const source = createSource({
           project: argv.project,
           area: argv.area,
@@ -717,6 +717,7 @@ yargs(hideBin(process.argv))
           showNotes: argv.notes,
           links: argv.links,
           title: argv.title,
+          folder: tildify(process.cwd()),
         });
         process.exit(0);
       } catch (err) {

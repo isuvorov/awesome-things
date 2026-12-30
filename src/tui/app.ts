@@ -25,6 +25,8 @@ export interface WatchOptions {
   signals?: NodeJS.Signals[];
   /** OSC 8 hyperlinks on a terminal (default on). */
   links?: boolean;
+  /** The folder `watch` runs in, shown under a project's name. */
+  folder?: string;
   /** Name the tab after what is watched and report #you todos to Rex (default on). */
   title?: boolean;
 }
@@ -48,6 +50,7 @@ export function initialState(source: WatchSource, options: WatchOptions): WatchS
     showNotes: options.showNotes ?? false,
     scroll: 0,
     marks: new Map(),
+    folder: options.folder,
   };
 }
 

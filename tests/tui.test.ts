@@ -37,6 +37,7 @@ import {
   localDay,
   renderFrame,
   renderPlain,
+  shortPath,
   thingsUrl,
   urlLabel,
   type WatchState,
@@ -556,6 +557,62 @@ describe('renderFrame', () => {
   test('tiny terminals still get a frame', () => {
     expect(renderFrame(state(), { columns: 40, rows: 1 }, NOW).lines).toHaveLength(1);
     expect(renderFrame(state(), { columns: 40, rows: 2 }, NOW).lines).toHaveLength(2);
+  });
+});
+
+describe('the folder under the header', () => {
+  const rule = (s: Partial<WatchState>, columns = 40) =>
+    renderFrame(state(s), { columns, rows: 6 }, NOW).lines[1]!;
+
+  test('stands in the rule and takes no row from the todos', () => {
+    const line = stripAnsi(rule({ folder: '~/projects/my-repo' }));
+    expect(line).toBe(`\u2500\u2500 ~/projects/my-repo ${'\u2500'.repeat(18)}`);
+    expect(textWidth(line)).toBe(40);
+  });
+
+  test('dim when the title names the folder, bright when it does not', () => {
+    const folder = '~/projects/my-repo';
+    expect(rule({ folder, title: 'my-repo' })).toContain(`\x1b[2m${folder}`);
+    expect(rule({ folder, title: 'Fix the login' })).toContain(` ${folder} `);
+  });
+
+  test('a long path loses its start, not the folder name', () => {
+    const folder = '~/projects/clients/acme/web-app';
+    expect(shortPath(folder, 40)).toBe(folder);
+    expect(shortPath(folder, 20)).toBe('\u2026/acme/web-app');
+    expect(shortPath(folder, 9)).toBe('\u2026/web-app');
+    expect(shortPath(folder, 5)).toBe('web-\u2026');
+    expect(shortPath('/', 5)).toBe('/');
+    for (const columns of [1, 8, 11, 12, 15, 24, 60]) {
+      expect(textWidth(stripAnsi(rule({ folder }, columns)))).toBe(columns);
+    }
+  });
+
+  test('a plain rule without a folder, in a list, in an area and in a sliver of a pane', () => {
+    const plain = '\u2500'.repeat(40);
+    const folder = '~/projects/my-repo';
+    expect(stripAnsi(rule({}))).toBe(plain);
+    expect(stripAnsi(rule({ folder, kind: 'list' }))).toBe(plain);
+    expect(stripAnsi(rule({ folder, kind: 'area' }))).toBe(plain);
+    expect(stripAnsi(rule({ folder, kind: 'folder' }))).toContain(folder);
+    expect(stripAnsi(rule({ folder }, 10))).toBe('\u2500'.repeat(10));
+  });
+
+  test('runWatch passes it to the screen and to a pipe', async () => {
+    for (const tty of [true, false]) {
+      const term = fakeTerminal(40, 12, tty);
+      const done = runWatch(fakeSource([[todo('1', 'A')]]), {
+        intervalMs: 0,
+        stdin: term.stdin,
+        stdout: term.stdout,
+        signals: [],
+        folder: '~/projects/my-repo',
+      });
+      await tick();
+      expect(stripAnsi(term.output())).toContain('\u2500\u2500 ~/projects/my-repo \u2500');
+      if (tty) term.press('q');
+      await done;
+    }
   });
 });
 

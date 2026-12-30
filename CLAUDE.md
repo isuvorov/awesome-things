@@ -317,6 +317,9 @@ src/
   folder**: `path:` is not unique (a life manager binds many works to one folder) and a project
   may carry several. The `path:` line is the contract with `life:agent-plan` and studio rules §10
   — change it in all three or none
+- **The rule under the header names the folder `watch` runs in** (`headerRule()`), projects only:
+  dim when the title is that folder's name, bright when not. It costs no row — the owner's pane is
+  about 12 rows high; a long path loses its start, never the folder name
 - **Fetches never overlap**: the next one is scheduled when the previous one ends (`setTimeout`
   chain, never `setInterval`), and `r` during a fetch is a no-op
 - **A failed fetch keeps the last list on screen**; the error goes to the status line, which is

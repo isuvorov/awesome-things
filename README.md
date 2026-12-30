@@ -236,7 +236,7 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 
 ```
 ▸ My Project       5 open · 2 for you · 1 done
-──────────────────────────────────────────────
+── ~/projects/my-repo ────────────────────────   ← the folder watch runs in
 ── waiting for you · 2 ───────────────────────
  ♛ Pick the logo variant                      ← tagged 👑: the owner's move
    A — the tray, B — the star; answer in chat ← its note, always shown
@@ -267,6 +267,9 @@ runs in — by a line `path: ~/projects/my-repo` in a project's notes (any area)
   from one folder shows them all, one block per project, the 👑 ones on top;
 - else the projects bound to the nearest folder above, up to the git root;
 - else a project in the *AI Space* area named exactly like the repo folder.
+
+The line under the header names the folder `watch` runs in: dim when the project is called the same,
+bright when it is not — then the name alone does not tell which repo this is.
 
 One project is one *work*, not one folder: a project can carry several `path:` lines (the folder the
 agent works in, the repo with the code), and one folder can have many projects. No project yet — the

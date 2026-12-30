@@ -1,3 +1,10 @@
+# [1.23.0](https://github.com/isuvorov/awesome-things/compare/v1.22.1...v1.23.0) (2026-12-30)
+
+
+### Features
+
+* **watch:** show in the tab whether the agent is working, idle or has nothing left to do ([7c91d0a](https://github.com/isuvorov/awesome-things/commit/7c91d0a52aa246cfd457856239dc2a6d1b07fea9))
+
 ## [1.22.1](https://github.com/isuvorov/awesome-things/compare/v1.22.0...v1.22.1) (2026-12-29)
 
 

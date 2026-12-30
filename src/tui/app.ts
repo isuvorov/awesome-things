@@ -109,8 +109,10 @@ export async function runWatch(source: WatchSource, options: WatchOptions): Prom
     /** Tab title and program status — written only when they change, not on every tick. */
     function tell() {
       if (closed || !announce) return;
+      // A notice means the folder has no project yet: an empty list, but not a finished plan.
+      const todos = state.notice ? undefined : state.todos;
       const out =
-        titleSequence(tabTitle(state.title, state.todos, now())) +
+        titleSequence(tabTitle(state.title, todos, now())) +
         statusSequence(state.title, state.todos, now());
       if (out === told) return;
       told = out;

@@ -1091,6 +1091,18 @@ describe('tab title', () => {
     expect(long).toBe(`\u{1F451} X \u00B7 1 for you: ${'ж'.repeat(59)}\u2026`);
   });
 
+  test('says what the plan is up to: working, idle or empty', () => {
+    const now = todo('1', 'Work', { tags: 'now' });
+    const open = todo('2', 'Next');
+    const done = todo('3', 'Done', { status: 'completed' });
+    const putOff = todo('4', 'Later', { tags: 'you', when: '2026-12-30' });
+    expect(tabTitle('X', [open, now], NOW)).toBe('\u25B6\uFE0F X');
+    expect(tabTitle('X', [open, done], NOW)).toBe('\uD83D\uDCCB X');
+    expect(tabTitle('X', [done, putOff], NOW)).toBe('\u2705 X');
+    expect(tabTitle('X', [], NOW)).toBe('\u2705 X');
+    expect(tabTitle('X', [{ ...now, status: 'completed' }], NOW)).toBe('\u2705 X');
+  });
+
   test('OSC 0 with control characters made harmless', () => {
     expect(titleSequence('a\x07b\x1bc')).toBe('\x1b]0;a b c\x07');
   });
@@ -1132,6 +1144,21 @@ describe('Rex program status (OSC 7501)', () => {
 });
 
 describe('runWatch and the tab', () => {
+  test('a folder without a project is not a finished plan', async () => {
+    const term = fakeTerminal();
+    const source = { ...fakeSource([[]]), notice: () => 'No project yet' };
+    const done = runWatch(source, {
+      intervalMs: 0,
+      stdin: term.stdin,
+      stdout: term.stdout,
+      signals: [],
+    });
+    await tick();
+    expect(term.output()).toContain(titleSequence('\uD83D\uDCCB Agent'));
+    term.press('q');
+    await done;
+  });
+
   test('saves the title, names the tab, calls for you, and puts it all back', async () => {
     const term = fakeTerminal();
     const source = fakeSource([
@@ -1146,7 +1173,7 @@ describe('runWatch and the tab', () => {
     });
     await tick();
     expect(term.output()).toContain(PUSH_TITLE);
-    expect(term.output()).toContain(titleSequence('\uD83D\uDCCB Agent'));
+    expect(term.output()).toContain(titleSequence('\u25B6\uFE0F Agent'));
     expect(term.output()).toContain('\x1b]7501;state=clear');
 
     term.clear();

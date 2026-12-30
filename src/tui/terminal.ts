@@ -1,6 +1,7 @@
 import type { TodoItem } from '../types.js';
+import { isOpen } from './marks.js';
 import { truncate } from './text.js';
-import { isForYou, localDay, YOU_TAG } from './view.js';
+import { isForYou, isLater, isNow, localDay, YOU_TAG } from './view.js';
 
 /**
  * What `watch` tells the terminal about itself, beyond the screen: the tab title, and — for
@@ -33,15 +34,34 @@ function waitingAt(todos: TodoItem[] | undefined, now: number): TodoItem[] {
   return todos?.filter((todo) => isForYou(todo, today)) ?? [];
 }
 
+/** What the plan is up to, as one emoji in front of the title — the first that fits, top down. */
+export const TAB_ICONS = {
+  /** 👑 something waits for the owner. */
+  waiting: YOU_TAG,
+  /** ▶️ the agent is on a todo tagged `now` — the sign that todo has in the view. */
+  working: '\u25B6\uFE0F',
+  /** 📋 todos are open, nobody is on them. Also while the list is not known yet. */
+  idle: '\uD83D\uDCCB',
+  /** ✅ nothing open today: the tab can be closed. */
+  empty: '\u2705',
+} as const;
+
 /**
- * `📋 awesome-things`, or `👑 awesome-things · 2 for you: Pick a logo` while todos wait for the
- * owner — the first one by name, the same one that is on top of the view.
+ * `▶️ awesome-things`, or `👑 awesome-things · 2 for you: Pick a logo` while todos wait for the
+ * owner — the first one by name, the same one that is on top of the view. `todos` is undefined
+ * while there is no list to judge by: still loading, or the folder has no project yet.
  */
 export function tabTitle(title: string, todos: TodoItem[] | undefined, now: number): string {
+  if (!todos) return `${TAB_ICONS.idle} ${title}`;
   const waiting = waitingAt(todos, now);
-  if (waiting.length === 0) return `\uD83D\uDCCB ${title}`;
-  const first = truncate(waiting[0]!.name, TITLE_TODO_WIDTH);
-  return `${YOU_TAG} ${title} \u00B7 ${waiting.length} for you: ${first}`;
+  if (waiting.length > 0) {
+    const first = truncate(waiting[0]!.name, TITLE_TODO_WIDTH);
+    return `${TAB_ICONS.waiting} ${title} \u00B7 ${waiting.length} for you: ${first}`;
+  }
+  if (todos.some(isNow)) return `${TAB_ICONS.working} ${title}`;
+  const today = localDay(now);
+  const open = todos.some((todo) => isOpen(todo) && !isLater(todo, today));
+  return `${open ? TAB_ICONS.idle : TAB_ICONS.empty} ${title}`;
 }
 
 /** OSC 0 — tab and window title at once. A control character would end it early. */
@@ -83,6 +103,6 @@ export function statusSequence(title: string, todos: TodoItem[] | undefined, now
 /** Leaves the tab as it was: no status record, the title from before `watch`. */
 export function restoreSequence(): string {
   // An empty title first: a terminal without a title stack falls back to its default
-  // instead of keeping "📋 project" after the view is gone.
+  // instead of keeping "▶️ project" after the view is gone.
   return `\x1b]7501;state=clear\x1b\\${titleSequence('')}${POP_TITLE}`;
 }

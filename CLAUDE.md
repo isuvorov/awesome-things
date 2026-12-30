@@ -328,7 +328,8 @@ src/
 - Every line is cut with `clip()` to the pane width; autowrap is off while the view runs.
   `clip()` knows OSC 8 hyperlinks: they cost no columns and a cut closes an open one — an unclosed
   link makes every following row clickable. A pipe never gets links (`state.links` stays false)
-- **The tab is part of the view**: `terminal.ts` names it (`📋 <title>`, `👑 <title> · N for you: <first todo>`)
+- **The tab is part of the view**: `terminal.ts` names it (`TAB_ICONS`, first that fits: `👑 <title> · N for you:
+  <first todo>`, `▶️` a todo is `now`, `📋` open but nobody is on it or no project yet, `✅` nothing open today)
   and reports 👑 todos to Rex as OSC 7501 `blocked`. Write only on change, restore on every way
   out, never into a pipe. There is no escape sequence for a tab icon — do not promise one
 - The user's terminal is **Rex** (Superlogical, libghostty, `TERM_PROGRAM=rex`). Its docs:

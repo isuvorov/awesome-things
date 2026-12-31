@@ -1185,7 +1185,7 @@ describe('tab title', () => {
       tabTitle(
         'X',
         [
-          todo('1', 'Working', { tags: 'now' }),
+          todo('1', 'Next'),
           todo('2', 'Put off', { tags: 'you', when: '2026-12-30' }),
           todo('3', 'Залить скиллы', { tags: '\u{1F451}' }),
         ],
@@ -1194,6 +1194,18 @@ describe('tab title', () => {
     ).toBe('\u{1F451} X \u00B7 1 for you: Залить скиллы');
     const long = tabTitle('X', [todo('1', 'ж'.repeat(300), { tags: 'you' })], NOW);
     expect(long).toBe(`\u{1F451} X \u00B7 1 for you: ${'ж'.repeat(59)}\u2026`);
+  });
+
+  test('work in progress leads over what waits for you, which stays named', () => {
+    const now = todo('1', 'Work', { tags: 'now' });
+    const you = todo('2', 'Pick a logo', { tags: '\u{1F451}' });
+    const both = '\u25B6\uFE0F X \u00B7 1 for you: Pick a logo';
+    expect(tabTitle('X', [you, now], NOW)).toBe(both);
+    expect(tabTitle('X', [now, you], NOW)).toBe(both);
+    // A finished step, or a crown on the step itself, is not work in progress.
+    const waits = '\u{1F451} X \u00B7 1 for you: Pick a logo';
+    expect(tabTitle('X', [you, { ...now, status: 'completed' }], NOW)).toBe(waits);
+    expect(tabTitle('X', [{ ...you, tags: 'now, \u{1F451}' }], NOW)).toBe(waits);
   });
 
   test('says what the plan is up to: working, idle or empty', () => {
@@ -1220,7 +1232,7 @@ describe('Rex program status (OSC 7501)', () => {
       [
         todo('1', 'Подписать коммит', { tags: 'you' }),
         todo('2', 'Pick a logo', { tags: 'you' }),
-        todo('3', 'Working', { tags: 'now' }),
+        todo('3', 'Next'),
       ],
       NOW,
     );
@@ -1234,6 +1246,11 @@ describe('Rex program status (OSC 7501)', () => {
     expect(statusSequence('X', [todo('1', 'A', { tags: 'now' })], NOW)).toBe(clear);
     const putOff = todo('1', 'A', { tags: 'you', when: '2026-12-24' });
     expect(statusSequence('X', [putOff], NOW)).toBe(clear);
+  });
+
+  test('a plan with a todo in progress is not blocked', () => {
+    const todos = [todo('1', 'Pick a logo', { tags: 'you' }), todo('2', 'Work', { tags: 'now' })];
+    expect(statusSequence('X', todos, NOW)).toBe('\x1b]7501;state=clear\x1b\\');
   });
 
   test('values stay inside the protocol alphabet and limits, never cut mid-character', () => {
@@ -1269,6 +1286,7 @@ describe('runWatch and the tab', () => {
     const source = fakeSource([
       [todo('1', 'Work', { tags: 'now' })],
       [todo('1', 'Work', { tags: 'now' }), todo('2', 'Sign it', { tags: 'you' })],
+      [todo('1', 'Work', { status: 'completed' }), todo('2', 'Sign it', { tags: 'you' })],
     ]);
     const done = runWatch(source, {
       intervalMs: 0,
@@ -1280,6 +1298,13 @@ describe('runWatch and the tab', () => {
     expect(term.output()).toContain(PUSH_TITLE);
     expect(term.output()).toContain(titleSequence('\u25B6\uFE0F Agent'));
     expect(term.output()).toContain('\x1b]7501;state=clear');
+
+    term.clear();
+    term.press('r');
+    await tick();
+    // Still working: named, not called for.
+    expect(term.output()).toContain(titleSequence('\u25B6\uFE0F Agent \u00B7 1 for you: Sign it'));
+    expect(term.output()).not.toContain('state=blocked');
 
     term.clear();
     term.press('r');

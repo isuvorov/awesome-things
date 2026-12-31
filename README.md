@@ -304,14 +304,14 @@ them as junk; a pipe never gets them.
 
 | Tab | Means |
 |---|---|
-| `👑 My Project · 1 for you: Pick a logo` | a 👑 todo waits for you (the first one by name) |
-| `▶️ My Project` | the agent is working: a todo is tagged `now` |
+| `▶️ My Project` | the agent is working: a todo is tagged `now`; what waits for you is still named: `▶️ My Project · 1 for you: Pick a logo` |
+| `👑 My Project · 1 for you: Pick a logo` | a 👑 todo waits for you (the first one by name) and nobody is working |
 | `📋 My Project` | todos are open, nobody is on them — or the folder has no project yet |
 | `✅ My Project` | nothing open; what is put off to a later day does not count |
 
 In [Rex](https://www.superlogical.com/rex) the same 👑
 todos also go out through its Program Status Protocol, so Rex marks the tab and the session picker
-as *blocked* until they are done. The old title comes back on exit; `--no-title` leaves the tab
+as *blocked* until they are done or the agent is working again. The old title comes back on exit; `--no-title` leaves the tab
 alone. (No terminal has an escape sequence for a tab *icon* — Claude Code's `✳` is a character in
 the title too.)
 

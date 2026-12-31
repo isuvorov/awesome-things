@@ -1,3 +1,10 @@
+# [1.26.0](https://github.com/isuvorov/awesome-things/compare/v1.25.0...v1.26.0) (2026-12-31)
+
+
+### Features
+
+* **watch:** let work in progress lead in the tab, what waits for you is still named after it ([4cdd82f](https://github.com/isuvorov/awesome-things/commit/4cdd82f50bbaea066ad20a98397d9abc0e6284c6))
+
 # [1.25.0](https://github.com/isuvorov/awesome-things/compare/v1.24.0...v1.25.0) (2026-12-30)
 
 

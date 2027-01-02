@@ -34,6 +34,7 @@ const STYLE = `
     .check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d2d2d7; flex-shrink: 0; margin-top: 4px; }
     .check.completed { background: #34c759; border-color: #34c759; }
     .check.canceled { background: #d2d2d7; }
+    .check.someday { border-style: dashed; }
     h1 { font-size: 24px; font-weight: 700; line-height: 1.3; word-break: break-word; }
     h1.done { text-decoration: line-through; color: #86868b; }
     .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; margin-top: 6px; background: #e8e8ed; color: #1d1d1f; }
@@ -93,7 +94,8 @@ export function getTodoPage(todo: TodoDetails): string {
   const label = STATUS_LABELS[status];
 
   const rows: [string, string][] = [];
-  if (todo.when) rows.push(['When', escapeHtml(todo.when)]);
+  const when = todo.someday ? 'Someday' : todo.evening ? `${todo.when}, evening` : todo.when;
+  if (when) rows.push(['When', escapeHtml(when)]);
   if (todo.dueDate) rows.push(['Deadline', escapeHtml(todo.dueDate)]);
   if (todo.project) rows.push(['Project', escapeHtml(todo.project)]);
   if (todo.area) rows.push(['Area', escapeHtml(todo.area)]);
@@ -114,7 +116,7 @@ export function getTodoPage(todo: TodoDetails): string {
     todo.name || 'Untitled',
     `<div class="card">
     <div class="head">
-      <div class="check ${escapeHtml(status)}"></div>
+      <div class="check ${todo.someday ? 'someday' : escapeHtml(status)}"></div>
       <div>
         <h1${done ? ' class="done"' : ''}>${escapeHtml(todo.name || 'Untitled')}</h1>
         ${label ? `<span class="badge ${escapeHtml(status)}">${label}</span>` : ''}

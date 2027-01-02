@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { getFormatters } from '../src/tools/formatters.js';
+import type { TodoItem } from '../src/types.js';
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escape stripping
 const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '');
@@ -346,5 +347,40 @@ describe('getFormatters', () => {
     const prettyFmt = getFormatters('pretty');
     const data = { list: 'Today', todos: [] };
     expect(fmt.formatTodos(data)).toBe(prettyFmt.formatTodos(data));
+  });
+});
+
+// ── States ─────────────────────────────────────────────────────
+
+describe('a todo looks like its state in every format', () => {
+  const todos = [
+    todo({ id: '1', name: 'Open' }),
+    todo({ id: '2', name: 'Put off', someday: true }),
+    todo({ id: '3', name: 'Done', status: 'completed' }),
+    todo({ id: '4', name: 'Dropped', status: 'canceled' }),
+  ] as TodoItem[];
+
+  test('pretty and table: four signs', () => {
+    for (const style of ['pretty', 'table'] as const) {
+      const fmt = getFormatters(style);
+      for (const out of [
+        fmt.formatTodos({ list: 'Today', todos }),
+        fmt.formatProjectTodos({ project: 'P', todos }),
+        fmt.formatAreaTodos({ area: 'A', todos }),
+      ]) {
+        const signs = stripAnsi(out).match(/[\u25CB\u25CC\u2713\u2717]/g);
+        expect(signs).toEqual(['\u25CB', '\u25CC', '\u2713', '\u2717']);
+      }
+    }
+  });
+
+  test('plain: what was dropped is not an open checkbox', () => {
+    const out = getFormatters('plain').formatTodos({ list: 'Today', todos });
+    expect(out.split('\n').slice(2)).toEqual([
+      '[ ] Open',
+      '[ ] Put off \u2014 someday',
+      '[x] Done',
+      '[-] Dropped',
+    ]);
   });
 });

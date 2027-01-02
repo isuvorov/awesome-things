@@ -312,7 +312,9 @@ export function getHomePage() {
     .item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; background: #fff; border-radius: 10px; margin-bottom: 6px; border: 1px solid #e8e8ed; }
     .check { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #d2d2d7; flex-shrink: 0; margin-top: 1px; cursor: pointer; transition: all 0.15s; }
     .check:hover { border-color: #0071e3; }
-    .check.done { background: #34c759; border-color: #34c759; }
+    .check.completed { background: #34c759; border-color: #34c759; }
+    .check.canceled { background: #d2d2d7; }
+    .check.someday { border-style: dashed; }
     .info { flex: 1; min-width: 0; }
     .title { font-size: 15px; line-height: 1.4; }
     .title a { color: inherit; text-decoration: none; }
@@ -364,14 +366,14 @@ export function getHomePage() {
         for (const t of todos) {
           const li = document.createElement('li');
           li.className = 'item';
-          const status = t.status || '';
-          const isDone = status === 'completed' || status === 'canceled' || status === 'cancelled';
+          const state = t.someday ? 'someday' : t.status === 'cancelled' ? 'canceled' : t.status;
+          const check = ['completed', 'canceled', 'someday'].includes(state) ? ' ' + state : '';
           let meta = '';
           if (t.project) meta += '<span>📁 ' + esc(t.project) + '</span>';
           if (t.tags) meta += '<span>🏷 ' + esc(t.tags) + '</span>';
           if (t.dueDate) meta += '<span>📅 ' + esc(t.dueDate) + '</span>';
           li.innerHTML =
-            '<div class="check' + (isDone ? ' done' : '') + '"></div>' +
+            '<div class="check' + check + '"></div>' +
             '<div class="info"><div class="title">' +
             (t.id ? '<a href="/todo/' + encodeURIComponent(t.id) + '">' + esc(t.name || 'Untitled') + '</a>' : esc(t.name || 'Untitled')) +
             '</div>' +

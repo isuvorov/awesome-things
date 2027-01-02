@@ -63,6 +63,15 @@ describe('getTodoPage', () => {
     expect(html).toContain('Cancelled 2026-10-20 12:00');
   });
 
+  test('says Someday and evening, which the date alone does not', () => {
+    const html = getTodoPage({ ...todo, someday: true });
+    expect(html).toContain('<dt>When</dt><dd>Someday</dd>');
+    expect(html).toContain('class="check someday"');
+    expect(getTodoPage({ ...todo, when: '2026-10-25', evening: true })).toContain(
+      '<dd>2026-10-25, evening</dd>',
+    );
+  });
+
   test('lists when, deadline, project, area and tags', () => {
     const html = getTodoPage({
       ...todo,

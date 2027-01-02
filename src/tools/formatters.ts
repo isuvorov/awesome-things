@@ -31,6 +31,22 @@ function firstLine(s: string, max = 80): string {
   return truncate(line, max);
 }
 
+type Stateful = Pick<TodoItem, 'status' | 'someday'>;
+
+const isClosed = (t: Stateful) => t.status === 'completed' || t.status === 'canceled';
+
+/** The same signs `watch` draws: done, dropped, Someday, to do. */
+function stateIcon(t: Stateful): string {
+  if (t.status === 'completed') return dim(green('\u2713'));
+  if (t.status === 'canceled') return dim(gray('\u2717'));
+  return t.someday ? gray('\u25CC') : cyan('\u25CB');
+}
+
+/** Markdown's checkbox, and `[-]` for what was dropped. */
+function checkbox(t: Stateful): string {
+  return t.status === 'completed' ? '[x]' : t.status === 'canceled' ? '[-]' : '[ ]';
+}
+
 // ── Formatter interface ────────────────────────────────────────
 
 export interface Formatters {
@@ -56,9 +72,9 @@ export type FormatStyle = 'pretty' | 'table' | 'plain';
 // ── Pretty formatters ──────────────────────────────────────────
 
 function prettyTodoLine(t: TodoItem): string {
-  const isOpen = t.status !== 'completed';
-  const icon = isOpen ? cyan('\u25CB') : dim(green('\u2713'));
-  const name = isOpen ? bold(t.name) : dim(t.name);
+  const isOpen = !isClosed(t);
+  const icon = stateIcon(t);
+  const name = isOpen && !t.someday ? bold(t.name) : dim(t.name);
   const nameParts = [name];
   if (t.project) nameParts.push(gray(`[${t.project}]`));
   const lines = [`  ${icon}  ${nameParts.join('  ')}`];
@@ -97,9 +113,8 @@ const prettyFormatters: Formatters = {
     const header = `  ${bold('Search:')} ${cyan(`"${result.query}"`)} ${dim(`(${result.results.length} results)`)}`;
     if (result.results.length === 0) return `${header}\n\n  ${dim('(none)')}`;
     const lines = result.results.map((r) => {
-      const isOpen = r.status !== 'completed';
-      const icon = isOpen ? cyan('\u25CB') : dim(green('\u2713'));
-      const name = isOpen ? bold(r.name) : dim(r.name);
+      const icon = stateIcon(r);
+      const name = isClosed(r) ? dim(r.name) : bold(r.name);
       const parts = [name, dim(r.list)];
       if (r.project) parts.push(gray(`[${r.project}]`));
       if (r.area) parts.push(dim(`{${r.area}}`));
@@ -166,10 +181,10 @@ const tableFormatters: Formatters = {
     const W = [3, 40, 12, 15, 20];
     const hdr = dim(tableRow(['', 'NAME', 'DUE', 'PROJECT', 'TAGS'], W));
     const rows = result.todos.map((t) => {
-      const icon = t.status !== 'completed' ? cyan('\u25CB') : dim(green('\u2713'));
+      const icon = stateIcon(t);
       const name = truncate(t.name, W[1]);
       const line = `  ${icon}${' '.repeat(W[0] - 1)} ${name.padEnd(W[1])}  ${(t.dueDate || '').padEnd(W[2])}  ${truncate(t.project || '', W[3]).padEnd(W[3])}  ${t.tags || ''}`;
-      return t.status === 'completed' ? dim(line) : line;
+      return isClosed(t) ? dim(line) : line;
     });
     return `${header}\n\n${hdr}\n${rows.join('\n')}`;
   },
@@ -180,9 +195,9 @@ const tableFormatters: Formatters = {
     const W = [3, 40, 12, 15, 15];
     const hdr = dim(tableRow(['', 'NAME', 'LIST', 'PROJECT', 'AREA'], W));
     const rows = result.results.map((r) => {
-      const icon = r.status !== 'completed' ? cyan('\u25CB') : dim(green('\u2713'));
+      const icon = stateIcon(r);
       const line = `  ${icon}${' '.repeat(W[0] - 1)} ${truncate(r.name, W[1]).padEnd(W[1])}  ${r.list.padEnd(W[2])}  ${(r.project || '').padEnd(W[3])}  ${r.area || ''}`;
-      return r.status === 'completed' ? dim(line) : line;
+      return isClosed(r) ? dim(line) : line;
     });
     return `${header}\n\n${hdr}\n${rows.join('\n')}`;
   },
@@ -205,9 +220,9 @@ const tableFormatters: Formatters = {
     const W = [3, 50, 12, 20];
     const hdr = dim(tableRow(['', 'NAME', 'DUE', 'TAGS'], W));
     const rows = result.todos.map((t) => {
-      const icon = t.status !== 'completed' ? cyan('\u25CB') : dim(green('\u2713'));
+      const icon = stateIcon(t);
       const line = `  ${icon}${' '.repeat(W[0] - 1)} ${truncate(t.name, W[1]).padEnd(W[1])}  ${(t.dueDate || '').padEnd(W[2])}  ${t.tags || ''}`;
-      return t.status === 'completed' ? dim(line) : line;
+      return isClosed(t) ? dim(line) : line;
     });
     return `${header}\n\n${hdr}\n${rows.join('\n')}`;
   },
@@ -218,9 +233,9 @@ const tableFormatters: Formatters = {
     const W = [3, 50, 12, 20];
     const hdr = dim(tableRow(['', 'NAME', 'DUE', 'TAGS'], W));
     const rows = result.todos.map((t) => {
-      const icon = t.status !== 'completed' ? cyan('○') : dim(green('✓'));
+      const icon = stateIcon(t);
       const line = `  ${icon}${' '.repeat(W[0] - 1)} ${truncate(t.name, W[1]).padEnd(W[1])}  ${(t.dueDate || '').padEnd(W[2])}  ${t.tags || ''}`;
-      return t.status === 'completed' ? dim(line) : line;
+      return isClosed(t) ? dim(line) : line;
     });
     return `${header}\n\n${hdr}\n${rows.join('\n')}`;
   },
@@ -233,8 +248,8 @@ const tableFormatters: Formatters = {
 // ── Plain formatters ───────────────────────────────────────────
 
 function plainTodoLine(t: TodoItem): string {
-  const checkbox = t.status === 'completed' ? '[x]' : '[ ]';
   const parts = [t.name];
+  if (t.someday) parts.push('someday');
   if (t.project) parts.push(`[${t.project}]`);
   if (t.dueDate) parts.push(t.dueDate);
   if (t.tags)
@@ -244,7 +259,7 @@ function plainTodoLine(t: TodoItem): string {
         .map((tag) => `#${tag.trim()}`)
         .join(' '),
     );
-  const lines = [`${checkbox} ${parts.join(' \u2014 ')}`];
+  const lines = [`${checkbox(t)} ${parts.join(' \u2014 ')}`];
   if (t.notes) lines.push(`    ${firstLine(t.notes)}`);
   return lines.join('\n');
 }
@@ -260,10 +275,9 @@ const plainFormatters: Formatters = {
     const header = `Search: "${result.query}" (${result.results.length} results)`;
     if (result.results.length === 0) return `${header}\n\n(none)`;
     const lines = result.results.map((r) => {
-      const checkbox = r.status === 'completed' ? '[x]' : '[ ]';
       const proj = r.project ? `  [${r.project}]` : '';
       const area = r.area ? `  {${r.area}}` : '';
-      return `${checkbox} ${r.name}  [${r.list}]${proj}${area}`;
+      return `${checkbox(r)} ${r.name}  [${r.list}]${proj}${area}`;
     });
     return `${header}\n\n${lines.join('\n')}`;
   },

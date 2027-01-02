@@ -153,6 +153,8 @@ export function tagNames(state: CloudState, t: CloudTask): string {
 }
 
 export function toTodoItem(state: CloudState, t: CloudTask): TodoItem {
+  const open = t.status === 0;
+  const day = effectiveDay(t);
   return {
     id: t.id,
     name: t.title,
@@ -161,10 +163,11 @@ export function toTodoItem(state: CloudState, t: CloudTask): TodoItem {
     dueDate: formatDay(t.deadline),
     tags: tagNames(state, t),
     project: projectOf(state, t)?.title ?? '',
-    when: formatDay(effectiveDay(t)),
-    ...(t.status !== 0 && t.completed
-      ? { completedAt: new Date(t.completed * 1000).toISOString() }
-      : {}),
+    when: formatDay(day),
+    // The todo's own state: inside a project it is in no list, yet Things draws it as Someday.
+    ...(open && t.start === 2 && day === null ? { someday: true as const } : {}),
+    ...(open && t.evening === 1 && day !== null ? { evening: true as const } : {}),
+    ...(!open && t.completed ? { completedAt: new Date(t.completed * 1000).toISOString() } : {}),
   };
 }
 

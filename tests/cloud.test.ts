@@ -447,6 +447,28 @@ describe('cloud reads', () => {
     expect(inbox.when).toBe('');
   });
 
+  test('Someday and This Evening are said on the todo, only where they are true', async () => {
+    const inside = newCloudId();
+    const dropped = newCloudId();
+    cloud = fakeCloud([
+      ...seed(),
+      [
+        todo(inside, { tt: 'Put off', st: 2, pr: [ids.project] }),
+        todo(dropped, { tt: 'Dropped', st: 2, ss: 2, sp: T, pr: [ids.project] }),
+      ],
+    ]);
+    setCloudSession(sessionFor(cloud));
+    // In a project it is in no list at all, so nothing else would tell it from an open one.
+    const { todos } = await ops.getProjectTodos({ id: ids.project });
+    expect(todos.filter((t) => t.someday).map((t) => t.id)).toEqual([inside]);
+    expect((await ops.getTodo({ id: inside })).todo).toMatchObject({ someday: true, when: '' });
+    expect((await ops.listTodos({ list: 'someday' })).todos[0]?.someday).toBe(true);
+    const upcoming = (await ops.listTodos({ list: 'upcoming' })).todos[0]!;
+    expect('someday' in upcoming).toBe(false);
+    const today = (await ops.listTodos({ list: 'today' })).todos;
+    expect(today.map((t) => t.evening)).toEqual([undefined, true]);
+  });
+
   test('get_todo reports the area inherited from the project and 404s on unknown ids', async () => {
     const { todo: t } = await ops.getTodo({ id: ids.underHeading });
     expect(t.project).toBe('Launch');

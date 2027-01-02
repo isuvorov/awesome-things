@@ -260,6 +260,15 @@ describe('listTodos', () => {
     expect(result.todos[0].id).toBe('id1');
   });
 
+  test('the Someday list says so on its open todos', async () => {
+    const output = 'id1\tid2\nA\tB\nopen\tcanceled\n\t\n\t\n\t\n\t\n\t';
+    resetExecute(output);
+    const { todos } = await listTodos({ list: 'someday' });
+    expect(todos.map((t) => t.someday)).toEqual([true, undefined]);
+    resetExecute(output);
+    expect((await listTodos({ list: 'anytime' })).todos[0]!.someday).toBeUndefined();
+  });
+
   test('script references the correct list and fetches ids', async () => {
     resetExecute('');
     await listTodos({ list: 'someday' });

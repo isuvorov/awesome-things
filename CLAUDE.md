@@ -303,7 +303,12 @@ src/
   out of the header count, tab title and Rex status until that day. Needs `when` in the lists, so the
   server `watch` reads from must be updated too (mercury: version in `axxxdev/devops-things3`).
   A When of today or earlier = in Today (`isInToday()`): a yellow `☀` before the name, none in the
-  Today list itself
+  Today list itself. This Evening = `☾`, from `TodoItem.evening`
+- **Someday = put off without a day** (`isSomeday()`, `TodoItem.someday`): own block, `◌`, out of `open`,
+  the tab title and the Rex status. `when` is '' for it as for Anytime — never guess it from `when`.
+  Things Cloud only; AppleScript cannot tell it inside a project
+- **Every state looks like itself**: a new one goes into `view.ts`, `formatters.ts` (`stateIcon()`),
+  `todo-page.ts` and `openapi.ts` together. `canceled` is not `done`: counted apart everywhere
 - **A todo's name is coloured by its state** (`nameColor()`): 👑 bold white, `now` bold yellow, to do
   cyan, put off gray, done dim. No other cyan text in the body, and no yellow for a routine `updating…` — only the
   first `loading…` is yellow

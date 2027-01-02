@@ -227,6 +227,10 @@ return idLine & "\n" & nameLine & "\n" & statusLine & "\n" & noteLine & "\n" & d
 
   const output = await execute(script, { read: true });
   const todos = parseTodoColumns(output);
+  // AppleScript has no property for it; here the list itself says so.
+  if (args.list === 'someday') {
+    for (const todo of todos) if (todo.status === 'open' && !todo.when) todo.someday = true;
+  }
   const filtered = filterTodosByStatus(todos, args.status);
   return { list: listName, todos: filtered };
 }

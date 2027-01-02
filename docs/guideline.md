@@ -612,8 +612,21 @@ the day it returns by itself. `now` is never put off; 👑 + `now` + a later day
 every todo list (`TodoItem.when`, both backends); an older server does not send it, and then nothing
 is ever *later* — the server has to be updated together with the CLI.
 
+Someday (`isSomeday()`): the same for an open todo put off without a day — a *someday* block after
+*later*, icon `◌`. `when` is empty for it exactly as for Anytime, so the lists carry
+`TodoItem.someday`, set only when true. Things Cloud knows it for every todo (`st=2`, no day); with
+AppleScript only the Someday list itself says so — a someday todo inside a project is in no list and
+has no property for it, and there it still looks like an open one. `isPutOff()` is both.
+
+Header (`headerCounts()`): `open` is what can be done today. What is put off is counted apart, and
+instead of `0 open` when nothing else is left. `canceled` is never part of `done`, in the header or
+in the rule over the closed ones. Next to an `open` the put-off counts, and `canceled` always, are
+dropped when the title would be cut: the blocks say them too.
+
 In Today (`isInToday()`): an open todo whose `when` is today or earlier gets a yellow `☀` before its
 name, where Things3 draws its star. The Today list itself shows none: every row would have one.
+This Evening (`TodoItem.evening`, Things Cloud only) gets a blue `☾` instead, in the Today list too;
+one left from an earlier evening is in plain Today again.
 
 Colours: the todo's *name* carries its state, not only the icon (`nameColor()` in `view.ts`).
 
@@ -623,7 +636,11 @@ Colours: the todo's *name* carries its state, not only the icon (`nameColor()` i
 | In progress (`now`) | yellow `▶` | bold yellow |
 | To do | cyan `○` | cyan |
 | Put off: When after today | gray `♛` / `○` | gray, the day (`◷ Wed 2026-12-30`) in white |
+| Put off: Someday | gray `♛` / `◌` | gray |
 | Done / cancelled | green `✓` / gray `✗` | dim |
+
+`things list` and the web pages use the same states (`stateIcon()` in `formatters.ts`, plain format:
+`[ ]`, `[x]`, `[-]` for canceled).
 
 Cyan text in the body means "to do", so tags are gray and the per-project rules are bold white. In
 the status line the first `loading…` is yellow and an error is red.

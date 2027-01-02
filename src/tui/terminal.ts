@@ -1,7 +1,7 @@
 import type { TodoItem } from '../types.js';
 import { isOpen } from './marks.js';
 import { truncate } from './text.js';
-import { isForYou, isLater, isNow, localDay, YOU_TAG } from './view.js';
+import { isForYou, isNow, isPutOff, localDay, YOU_TAG } from './view.js';
 
 /**
  * What `watch` tells the terminal about itself, beyond the screen: the tab title, and — for
@@ -28,7 +28,7 @@ const STATUS_MSG_BYTES = 2048;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters
 const CONTROL = /[\x00-\x1f\x7f]/g;
 
-/** What waits for the owner today — a 👑 put off to a later day does not mark the tab. */
+/** What waits for the owner today — a 👑 put off, to a day or to Someday, does not mark the tab. */
 function waitingAt(todos: TodoItem[] | undefined, now: number): TodoItem[] {
   const today = localDay(now);
   return todos?.filter((todo) => isForYou(todo, today)) ?? [];
@@ -63,7 +63,7 @@ export function tabTitle(title: string, todos: TodoItem[] | undefined, now: numb
   }
   if (working) return `${TAB_ICONS.working} ${title}`;
   const today = localDay(now);
-  const open = todos.some((todo) => isOpen(todo) && !isLater(todo, today));
+  const open = todos.some((todo) => isOpen(todo) && !isPutOff(todo, today));
   return `${open ? TAB_ICONS.idle : TAB_ICONS.empty} ${title}`;
 }
 

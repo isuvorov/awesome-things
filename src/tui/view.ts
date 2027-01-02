@@ -102,13 +102,26 @@ export const isNow = (todo: TodoItem) => isOpen(todo) && !isCrowned(todo) && has
 export const isLater = (todo: TodoItem, today: string) =>
   isOpen(todo) && !isNow(todo) && (todo.when ?? '') > today;
 
+/** Open, but put off without a day: "we will do it, not now". Comes back only by hand. */
+export const isSomeday = (todo: TodoItem) => isOpen(todo) && !isNow(todo) && todo.someday === true;
+
+/** Nothing to do about it today: neither the agent's move nor the owner's. */
+export const isPutOff = (todo: TodoItem, today: string) => isLater(todo, today) || isSomeday(todo);
+
 /** Open and in Things' Today: its "When" has come. */
 export const isInToday = (todo: TodoItem, today: string) =>
   isOpen(todo) && !!todo.when && todo.when <= today;
 
+/** In This Evening, today: one left from yesterday evening is in plain Today again. */
+const isThisEvening = (todo: TodoItem, today: string) =>
+  isOpen(todo) && todo.evening === true && todo.when === today;
+
 /** Open and waiting for the owner now. */
 export const isForYou = (todo: TodoItem, today: string) =>
-  isOpen(todo) && isCrowned(todo) && !isLater(todo, today);
+  isOpen(todo) && isCrowned(todo) && !isPutOff(todo, today);
+
+/** Dropped, not done. Things3 spells it with one `l`. */
+const isCanceled = (todo: TodoItem) => todo.status === 'canceled';
 
 /** Opens the todo (or project) in the Things3 app — no URL-scheme token needed for `show`. */
 export function thingsUrl(id: string): string {
@@ -123,6 +136,12 @@ export function urlLabel(url: string): string {
 
 /** In front of the name of a todo that is in Today, where Things3 draws its star. */
 const SUN = '\u2600';
+
+/** The same for This Evening, Things3's moon. */
+const MOON = '\u263E';
+
+/** Someday: Things3 draws that checkbox with a dashed line too. */
+const DASHED = '\u25CC';
 
 /** The owner's move. Not `!`: a line copied into Claude Code would open its shell mode. One column wide. */
 const CROWN = '\u265B';
@@ -201,9 +220,9 @@ function dueColor(due: string, today: string, open: boolean): Paint {
  * the step in progress, cyan is still to do, gray is put off, dim is over. Nothing else in the
  * body is cyan text, or it reads as one more todo.
  */
-function nameColor(open: boolean, forYou: boolean, current: boolean, later: boolean): Paint {
+function nameColor(open: boolean, forYou: boolean, current: boolean, putOff: boolean): Paint {
   if (!open) return dim;
-  if (later) return gray;
+  if (putOff) return gray;
   if (forYou) return bold;
   if (current) return (s) => bold(yellow(s));
   return cyan;
@@ -241,29 +260,38 @@ function todoLines(
   const gutter = mark ? MARK_COLOR[mark.kind]('\u258D') : ' ';
   const forYou = isForYou(todo, today);
   const later = isLater(todo, today);
+  const someday = isSomeday(todo);
+  const putOff = later || someday;
   const current = isNow(todo);
   const icon =
     todo.status === 'completed'
       ? green('\u2713')
       : todo.status === 'canceled'
         ? gray('\u2717')
-        : later
-          ? gray(isCrowned(todo) ? CROWN : '\u25CB')
+        : putOff
+          ? gray(isCrowned(todo) ? CROWN : someday ? DASHED : '\u25CB')
           : forYou
             ? magenta(CROWN)
             : current
               ? yellow('\u25B6')
               : cyan('\u25CB');
-  const paintName = nameColor(open, forYou, current, later);
+  const paintName = nameColor(open, forYou, current, putOff);
   // Cmd+click on the icon or the name opens the todo in Things3.
   const toThings: Paint = state.links ? (text) => hyperlink(thingsUrl(todo.id), text) : plain;
 
-  // The Today list itself needs no suns: every row would have one.
-  const sun = isInToday(todo, today) && !(state.kind === 'list' && state.title === 'Today');
+  // The Today list itself needs no suns: every row would have one. Its evening part is news.
+  const inTodayList = state.kind === 'list' && state.title === 'Today';
+  const sky = isThisEvening(todo, today)
+    ? { sign: MOON, paint: brightBlue }
+    : isInToday(todo, today) && !inTodayList
+      ? { sign: SUN, paint: yellow }
+      : undefined;
   const name = todo.name || '(untitled)';
-  const lines = wrap(sun ? `${SUN} ${name}` : name, room).map((line, i) => {
+  const lines = wrap(sky ? `${sky.sign} ${name}` : name, room).map((line, i) => {
     if (i > 0) return pad + toThings(paintName(line));
-    const text = sun ? yellow(SUN) + paintName(line.slice(SUN.length)) : paintName(line);
+    const text = sky
+      ? sky.paint(sky.sign) + paintName(line.slice(sky.sign.length))
+      : paintName(line);
     return `${gutter}${toThings(icon)} ${toThings(text)}`;
   });
 
@@ -274,7 +302,7 @@ function todoLines(
   }
   // Links from the notes: what an agent ships — a PR, a doc, a page — one click away.
   for (const url of findUrls(todo.notes)) {
-    const color = !open ? dim : later ? gray : brightBlue;
+    const color = !open ? dim : putOff ? gray : brightBlue;
     meta.push({
       text: `\u2197 ${urlLabel(url)}`,
       paint: state.links ? (text) => hyperlink(url, color(text)) : color,
@@ -299,10 +327,18 @@ function rule(label: string, width: number, paint: Paint = dim, paintLabel = pai
   return `${paint('\u2500\u2500')} ${paintLabel(label)} ${paint(tail)}`;
 }
 
+/** `done · 5 · 2 canceled`: work that was dropped is not work that was done. */
+function closedLabel(todos: TodoItem[], suffix: string): string {
+  const canceled = todos.filter(isCanceled).length;
+  const done = todos.length - canceled;
+  if (done === 0) return `canceled${suffix} \u00B7 ${canceled}`;
+  return `done${suffix} \u00B7 ${done}${canceled > 0 ? ` \u00B7 ${canceled} canceled` : ''}`;
+}
+
 /**
  * Every body line, unscrolled: what waits for the owner first, then the other open todos in
- * Things' own order, then what is put off to a later day, soonest first, then the done ones under
- * a rule (or one line saying how many are hidden).
+ * Things' own order, then what is put off to a later day, soonest first, then Someday, then the
+ * closed ones under a rule.
  */
 export function bodyLines(state: WatchState, width: number, now: number): string[] {
   if (!state.todos) {
@@ -316,7 +352,8 @@ export function bodyLines(state: WatchState, width: number, now: number): string
   const later = open
     .filter((todo) => isLater(todo, today))
     .sort((a, b) => (a.when! < b.when! ? -1 : a.when! > b.when! ? 1 : 0));
-  const rest = open.filter((todo) => !isForYou(todo, today) && !isLater(todo, today));
+  const someday = open.filter(isSomeday);
+  const rest = open.filter((todo) => !isForYou(todo, today) && !isPutOff(todo, today));
   const lines: string[] = [];
   if (forYou.length > 0) {
     lines.push(rule(`waiting for you \u00B7 ${forYou.length}`, width, magenta));
@@ -342,6 +379,11 @@ export function bodyLines(state: WatchState, width: number, now: number): string
     lines.push(rule(`later \u00B7 ${later.length}`, width));
     for (const todo of later) lines.push(...todoLines(todo, state, width, now, today));
   }
+  if (someday.length > 0) {
+    if (lines.length > 0) lines.push('');
+    lines.push(rule(`someday \u00B7 ${someday.length}`, width));
+    for (const todo of someday) lines.push(...todoLines(todo, state, width, now, today));
+  }
 
   if (done.length === 0) {
     if (open.length === 0 && state.notice) {
@@ -354,23 +396,42 @@ export function bodyLines(state: WatchState, width: number, now: number): string
   if (open.length === 0 && !state.showDone) lines.push(dim(' nothing open'));
   if (shown.length === 0) return lines;
   if (lines.length > 0) lines.push('');
-  const title = state.showDone ? 'done' : 'done in the last hour';
-  lines.push(rule(`${title} \u00B7 ${shown.length}`, width));
+  lines.push(rule(closedLabel(shown, state.showDone ? '' : ' in the last hour'), width));
   for (const todo of shown) lines.push(...todoLines(todo, state, width, now, today));
   return lines;
 }
 
+/**
+ * The header's numbers. `open` is what can be done today; what is put off is named instead of it
+ * when nothing else is open, so a finished plan with one Someday todo does not read as work.
+ * `extra` ones — the blocks below say them too — give way to the title in a narrow pane.
+ */
+function headerCounts(todos: TodoItem[], today: string): (Piece & { extra?: boolean })[] {
+  const count = (test: (todo: TodoItem) => boolean) => todos.filter(test).length;
+  const open = count((todo) => isOpen(todo) && !isPutOff(todo, today));
+  const later = count((todo) => isLater(todo, today));
+  const someday = count(isSomeday);
+  const forYou = count((todo) => isForYou(todo, today));
+  const canceled = count(isCanceled);
+  const done = count((todo) => !isOpen(todo)) - canceled;
+  return [
+    { text: `${open} open`, paint: dim, show: open > 0 || later + someday === 0 },
+    { text: `${forYou} for you`, paint: magenta, show: forYou > 0 },
+    { text: `${later} later`, paint: dim, show: later > 0, extra: open > 0 },
+    { text: `${someday} someday`, paint: dim, show: someday > 0, extra: open > 0 },
+    { text: `${done} done`, paint: dim, show: done > 0 },
+    { text: `${canceled} canceled`, paint: dim, show: canceled > 0, extra: true },
+  ].filter((piece) => piece.show);
+}
+
+const separated = (pieces: Piece[]): Piece[] =>
+  pieces.map((piece, i) => (i > 0 ? { ...piece, text: ` \u00B7 ${piece.text}` } : piece));
+
 function header(state: WatchState, width: number, now: number): string {
-  const todos = state.todos;
-  const counts: Piece[] = [];
-  if (todos) {
-    const openCount = todos.filter(isOpen).length;
-    const today = localDay(now);
-    const forYouCount = todos.filter((todo) => isForYou(todo, today)).length;
-    const doneCount = todos.length - openCount;
-    counts.push({ text: `${openCount} open`, paint: dim });
-    if (forYouCount > 0) counts.push({ text: ` \u00B7 ${forYouCount} for you`, paint: magenta });
-    if (doneCount > 0) counts.push({ text: ` \u00B7 ${doneCount} done`, paint: dim });
+  const all = state.todos ? headerCounts(state.todos, localDay(now)) : [];
+  let counts = separated(all);
+  if (4 + textWidth(state.title) + piecesWidth(counts) > width) {
+    counts = separated(all.filter((piece) => !piece.extra));
   }
   const countsWidth = piecesWidth(counts);
   const lead = `${cyan('\u25B8')} `;

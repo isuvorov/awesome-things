@@ -27,6 +27,14 @@ export interface TodoItem {
    */
   when?: string;
   /**
+   * Open and put off without a day: in Someday. `when` is '' then, as for Anytime — only this
+   * tells them apart. Set when true. AppleScript does not show it for a todo inside a project or
+   * an area; Things Cloud always does.
+   */
+  someday?: true;
+  /** Open and in This Evening of the day in `when`. Set when true, Things Cloud only. */
+  evening?: true;
+  /**
    * When it was ticked off or cancelled, ISO 8601 in UTC — an instant, because the server's clock
    * can sit in another time zone. Only on closed todos; missing when an older server answers.
    */

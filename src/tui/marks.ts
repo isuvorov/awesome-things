@@ -27,6 +27,8 @@ function changeOf(before: TodoItem, after: TodoItem): MarkKind | undefined {
     before.dueDate !== after.dueDate ||
     before.tags !== after.tags ||
     (before.when ?? '') !== (after.when ?? '') ||
+    before.someday !== after.someday ||
+    before.evening !== after.evening ||
     before.status !== after.status
   ) {
     return 'changed';

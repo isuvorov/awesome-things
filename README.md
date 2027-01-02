@@ -235,7 +235,7 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 ```
 
 ```
-▸ My Project       5 open · 2 for you · 1 done
+▸ My Project       4 open · 2 for you · 1 done
 ── ~/projects/my-repo ────────────────────────   ← the folder watch runs in
 ── waiting for you · 2 ───────────────────────
  ♛ Pick the logo variant                      ← tagged 👑: the owner's move
@@ -250,6 +250,9 @@ things watch "My Project" --direct # no server: call Things3 from this terminal
 ── later · 1 ─────────────────────────────────
  ♛ Approve the invoice                        ← 👑 put off: its When is Wednesday
    ◷ Wed 2026-12-30
+
+── someday · 1 ───────────────────────────────
+ ◌ Rent a server                              ← decided to do, not now: no day
 
 ── done in the last hour · 1 ─────────────────
 ▍✓ Parse the keys                             ← just ticked off, gone in an hour
@@ -281,8 +284,13 @@ to a *waiting for you* block at the very top, with the first line of its notes, 
 counts it. Filter Things3 by the 👑 tag, or run `things watch --tag 👑`, and you see everything
 every agent waits for, across all projects (`you` still works as the old spelling).
 Not today? Give the todo a *When*: until that day it sits in the *later* block — out of *waiting for
-you*, the counter and the tab title — and on the day it comes back by itself. An open todo that is in
-your Today has a `☀` in front of its name.
+you*, the counter and the tab title — and on the day it comes back by itself. No day at all? Move it to
+*Someday*: it waits in a block of its own, drawn with the dashed `◌`, until you move it back. An open
+todo that is in your Today has a `☀` in front of its name, in This Evening a `☾`.
+
+The header says `open` only for what can be done now. What is put off is counted apart (`1 later`,
+`1 someday`), and so is `canceled` — dropped is not done. In a narrow pane those give way to the title:
+the blocks below say them anyway.
 **`#now`** — the step the agent is on, drawn with `▶`. Both match in any case and disappear from
 the tag line, since the icon already says it; once a todo is done they mean nothing.
 
@@ -307,7 +315,7 @@ them as junk; a pipe never gets them.
 | `▶️ My Project` | the agent is working: a todo is tagged `now`; what waits for you is still named: `▶️ My Project · 1 for you: Pick a logo` |
 | `👑 My Project · 1 for you: Pick a logo` | a 👑 todo waits for you (the first one by name) and nobody is working |
 | `📋 My Project` | todos are open, nobody is on them — or the folder has no project yet |
-| `✅ My Project` | nothing open; what is put off to a later day does not count |
+| `✅ My Project` | nothing open; what is put off to a later day or to Someday does not count |
 
 In [Rex](https://www.superlogical.com/rex) the same 👑
 todos also go out through its Program Status Protocol, so Rex marks the tab and the session picker

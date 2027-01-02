@@ -237,7 +237,7 @@ describe('bodyLines', () => {
       }),
     );
     expect(lines[0]).toBe(' \u25CB Open one');
-    expect(lines[2]).toStartWith('\u2500\u2500 done \u00B7 2 ');
+    expect(lines[2]).toStartWith('\u2500\u2500 done \u00B7 1 \u00B7 1 canceled ');
     expect(lines[3]).toBe(' \u2713 Done one');
     expect(lines[4]).toBe(' \u2717 Dropped');
   });
@@ -466,7 +466,7 @@ describe('todos put off to a later day', () => {
       { columns: 60, rows: 8 },
       NOW,
     );
-    expect(stripAnsi(frame.lines[0]!)).toEndWith('1 open');
+    expect(stripAnsi(frame.lines[0]!)).toEndWith(' 1 later');
   });
 
   test('across a folder it names the project and leaves the project block', () => {
@@ -489,6 +489,107 @@ describe('todos put off to a later day', () => {
     expect(marks.get('1')?.kind).toBe('changed');
     // An older server answers without the field: that is not a change.
     expect(trackChanges([before], [{ ...before, when: '' }], new Map(), NOW).size).toBe(0);
+  });
+});
+
+describe('every state Things has', () => {
+  const plain = (s: WatchState, width = 44) => bodyLines(s, width, NOW).map(stripAnsi);
+  const head = (todos: TodoItem[], columns = 60, title = 'Agent') =>
+    stripAnsi(renderFrame(state({ title, todos }), { columns, rows: 8 }, NOW).lines[0]!);
+  const closed = (count: number, status: string) =>
+    Array.from({ length: count }, (_, i) => todo(`${status}${i}`, `${status} ${i}`, { status }));
+
+  test('Someday is its own block, dashed and gray, after what has a day', () => {
+    const todos = [
+      todo('1', 'Rent a server', { someday: true, when: '' }),
+      todo('2', 'Write the docs'),
+      todo('3', 'Call the shop', { when: '2026-12-24' }),
+      todo('4', 'Buy a domain', { someday: true, tags: 'you' }),
+    ];
+    const lines = plain(state({ todos }));
+    expect(lines.slice(0, 2)).toEqual([' \u25CB Write the docs', '']);
+    expect(lines[2]).toStartWith('\u2500\u2500 later \u00B7 1 ');
+    expect(lines[5]).toBe('');
+    expect(lines[6]).toStartWith('\u2500\u2500 someday \u00B7 2 ');
+    expect(lines.slice(7)).toEqual([' \u25CC Rent a server', ' \u265B Buy a domain']);
+    expect(lines.join('\n')).not.toContain('waiting for you');
+    const raw = bodyLines(state({ todos }), 44, NOW).find((l) => l.includes('Rent a server'))!;
+    expect(raw).toEndWith('\x1b[90mRent a server\x1b[39m');
+  });
+
+  test('the step in progress is drawn as such even in Someday', () => {
+    const lines = plain(state({ todos: [todo('1', 'Run', { tags: 'now', someday: true })] }));
+    expect(lines).toEqual([' \u25B6 Run']);
+  });
+
+  test('This Evening gets a moon, today only, and in the Today list too', () => {
+    const todos = [
+      todo('1', 'Call mom', { when: '2026-12-23', evening: true }),
+      todo('2', 'Left from yesterday', { when: '2026-12-22', evening: true }),
+    ];
+    expect(plain(state({ todos }))).toEqual([
+      ' \u25CB \u263E Call mom',
+      ' \u25CB \u2600 Left from yesterday',
+    ]);
+    expect(plain(state({ kind: 'list', title: 'Today', todos }))).toEqual([
+      ' \u25CB \u263E Call mom',
+      ' \u25CB Left from yesterday',
+    ]);
+  });
+
+  test('canceled is counted apart from done', () => {
+    const todos = [...closed(2, 'completed'), ...closed(1, 'canceled')];
+    const lines = plain(state({ todos }));
+    expect(lines[0]).toStartWith('\u2500\u2500 done \u00B7 2 \u00B7 1 canceled ');
+    expect(lines.at(-1)).toBe(' \u2717 canceled 0');
+    expect(plain(state({ todos: closed(1, 'canceled') }))[0]).toStartWith(
+      '\u2500\u2500 canceled \u00B7 1 ',
+    );
+    const at = new Date(NOW - 60_000).toISOString();
+    const fresh = todos.map((t) => ({ ...t, completedAt: at }));
+    expect(plain(state({ showDone: false, todos: fresh }), 60).join('\n')).toContain(
+      '\u2500\u2500 done in the last hour \u00B7 2 \u00B7 1 canceled ',
+    );
+  });
+
+  test('the header: a plan with one Someday todo left is not open work', () => {
+    const todos = [
+      todo('1', 'Rent a server', { someday: true }),
+      ...closed(27, 'completed'),
+      ...closed(2, 'canceled'),
+    ];
+    expect(head(todos)).toEndWith(' 1 someday \u00B7 27 done \u00B7 2 canceled');
+    expect(head(closed(3, 'completed'))).toEndWith(' 0 open \u00B7 3 done');
+  });
+
+  test('the header: what the blocks say anyway gives way to the title', () => {
+    const todos = [
+      todo('1', 'A', { tags: 'you' }),
+      todo('2', 'B', { when: '2026-12-30' }),
+      todo('3', 'C', { someday: true }),
+      ...closed(1, 'completed'),
+      ...closed(1, 'canceled'),
+    ];
+    const full =
+      '1 open \u00B7 1 for you \u00B7 1 later \u00B7 1 someday \u00B7 1 done \u00B7 1 canceled';
+    expect(head(todos, 80)).toEndWith(` ${full}`);
+    expect(head(todos, 60, 'A rather long project name')).toBe(
+      '\u25B8 A rather long project name     1 open \u00B7 1 for you \u00B7 1 done',
+    );
+  });
+
+  test('moving a todo to Someday or to the evening is a change worth a mark', () => {
+    const before = todo('1', 'A', { when: '' });
+    for (const after of [{ someday: true as const }, { evening: true as const }]) {
+      const marks = trackChanges([before], [{ ...before, ...after }], new Map(), NOW);
+      expect(marks.get('1')?.kind).toBe('changed');
+    }
+  });
+
+  test('the tab: Someday is neither open work nor a call for the owner', () => {
+    const todos = [todo('1', 'Rent a server', { someday: true, tags: 'you' })];
+    expect(tabTitle('Agent', todos, NOW)).toBe('\u2705 Agent');
+    expect(statusSequence('Agent', todos, NOW)).toContain('state=clear');
   });
 });
 

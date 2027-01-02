@@ -1,3 +1,15 @@
+# [1.27.0](https://github.com/isuvorov/awesome-things/compare/v1.26.0...v1.27.0) (2027-01-02)
+
+
+### Bug Fixes
+
+* **cli:** stop drawing canceled todos as open in lists, show Someday there and on the web pages ([61d503b](https://github.com/isuvorov/awesome-things/commit/61d503b143843234fcab54ac0aa8d4c7e1a31812))
+
+
+### Features
+
+* **watch:** show Someday and This Evening as what they are, and count canceled apart from done ([a78af6e](https://github.com/isuvorov/awesome-things/commit/a78af6e7a91b53d8b267025ea74b8a21815dc2d2))
+
 # [1.26.0](https://github.com/isuvorov/awesome-things/compare/v1.25.0...v1.26.0) (2026-12-31)
 
 
